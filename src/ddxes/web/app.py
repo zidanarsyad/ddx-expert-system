@@ -398,11 +398,16 @@ async def consult_start(request: Request) -> Response:
 
 
 async def consult_intake(request: Request) -> Response:
-    """Free text -> findings for the patient to confirm (optional: needs a language-model key in .env)."""
+    """Free text -> findings for the patient to confirm. Optional: it needs a language-model key, from the server's .env
+    or from the visitor's sidebar; without one the request only gets the advice and the highlighted key button."""
     from .. import intake, llm
     svc = await run_in_threadpool(V.Services.get)
     form = await request.form()
     text = " ".join(str(form.get("text") or "").split())[:intake.MAX_CHARS]
+    ctx = _intake_ctx(request)
+    if not ctx["intake_ready"]:     # the box is disabled without a key: a try gets the advice and the highlighted button
+        return render(request, "consult_start.html", "consult", complaints=svc.complaints, default=DEFAULT_COMPLAINT,
+                      age=45, sex="F", text=text, keys_attention=True, **ctx)
     if not text:
         return see_other("/consult")
     try:
@@ -413,8 +418,14 @@ async def consult_intake(request: Request) -> Response:
         else:
             res = await run_in_threadpool(intake.read, svc.kb, text)
     except (llm.LLMError, ValueError) as e:
+        problem = llm.key_problem(e)
+        advice = {"exhausted": "the language model's quota is used up for now. Enter another key under Language model "
+                               "(top of the page), or try again later",
+                  "refused": "the provider refused the key. Check it, or enter another one, under Language model "
+                             "(top of the page)"}.get(problem)
         return render(request, "consult_start.html", "consult", complaints=svc.complaints, default=DEFAULT_COMPLAINT,
-                      age=45, sex="F", text=text, intake_error=str(e), **_intake_ctx(request))
+                      age=45, sex="F", text=text, intake_error=f"{advice} ({e})" if advice else str(e),
+                      keys_attention=bool(problem), **ctx)
     findings = [{"token": _token(f.evidence, f.value), "question": f.question, "answer": f.answer, "quote": f.quote,
                  "sub": bool(f.parent)} for f in res.findings]
     unstated = [w for w, v in (("age", res.age), ("sex", res.sex), ("main complaint", res.chief_complaint)) if v is None]

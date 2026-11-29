@@ -113,3 +113,14 @@ def test_model_answers_in_wrappers_are_parsed():
     assert llm.parse_json('Here it is: {"a": [1]} done') == {"a": [1]}
     with pytest.raises(ValueError):
         llm.parse_json("no json here")
+
+
+def test_key_problems_are_told_apart():
+    """Another key helps when the quota is used up or the key is refused, not when the network fails."""
+    err = lambda reason: llm.LLMError("no language model answered", [("groq", "m", reason)])  # noqa: E731
+    assert llm.key_problem(err("HTTP 429: Rate limit reached on tokens per day")) == "exhausted"
+    assert llm.key_problem(err("HTTP 402: Insufficient credits")) == "exhausted"
+    assert llm.key_problem(err("HTTP 400: You exceeded your current quota")) == "exhausted"
+    assert llm.key_problem(err("HTTP 401: Invalid API Key")) == "refused"
+    assert llm.key_problem(err("no connection: timed out")) is None
+    assert llm.key_problem(ValueError("not JSON")) is None

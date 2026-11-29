@@ -26,7 +26,7 @@
       </nav>
       <p class="topbar__note">Synthetic data. Not for clinical use.</p>
       {% set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
-      <details class="keys" data-keys{% if llm.error %} open{% endif %}>
+      <details class="keys{% if keys_attention %} keys--attn{% endif %}" data-keys{% if llm.error %} open{% endif %}>
         <summary class="keys__toggle">
           <svg class="keys__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2.5 2.5"/></svg>
           <span>Language model</span>{% if llm.mine %}<span class="keys__dot" title="Your key is in use"></span>{% endif %}

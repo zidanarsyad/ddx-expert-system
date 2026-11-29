@@ -141,17 +141,56 @@
   }
 
   // The language-model key sidebar is a <details>: it opens and closes without this file. Here it also closes on
-  // Escape and on a click outside it, and puts the cursor in the key field when it opens.
+  // Escape and on a click outside it, puts the cursor in the key field when it opens, and opens from any element
+  // marked data-open-keys (the "Enter a key" button of the disabled free-text box).
   const keys = document.querySelector("[data-keys]");
   if (keys) {
+    document.querySelectorAll("[data-open-keys]").forEach((el) => el.addEventListener("click", (e) => {
+      e.preventDefault();
+      keys.open = true;
+    }));
+    // The key buttons that ask for attention: the Language model button in the top bar and every "Enter a key" button.
+    const mark = (on) => {
+      keys.classList.toggle("keys--attn", on);
+      document.querySelectorAll("[data-open-keys]").forEach((b) => b.classList.toggle("btn--attn", on));
+    };
     keys.addEventListener("toggle", () => {
-      if (keys.open) keys.querySelector("#llm-key")?.focus({ preventScroll: true });
+      if (keys.open) {
+        mark(false);
+        // On a phone the panel opens inside the top bar, which is out of sight when "Enter a key" is pressed further
+        // down the page: scroll up to it. On a wider screen it is a fixed sidebar and always in view.
+        const r = keys.querySelector(".keys__panel").getBoundingClientRect();
+        if (r.top < 0 || r.top > window.innerHeight - 120) {
+          const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          keys.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+        }
+        keys.querySelector("#llm-key")?.focus({ preventScroll: true });
+      }
     });
+    // Without a key the free-text box is read-only: a click, a typed character or a submit there marks the buttons.
+    // Keys that only move the focus or the caret (Tab, the arrows, Shift, Escape) are not a try, nor is a finger that
+    // starts a scroll on the box (hence "click", not "pointerdown"). The page does not scroll: on a phone the top bar
+    // is out of sight, but the "Enter a key" button under the box is not.
+    const attention = () => {
+      mark(false);
+      void keys.offsetWidth;            // restart the pulse
+      mark(true);
+    };
+    const off = document.querySelector(".intake--off");
+    if (off) {
+      off.addEventListener("submit", (e) => { e.preventDefault(); attention(); });
+      const box = off.querySelector("textarea");
+      box?.addEventListener("click", attention);
+      box?.addEventListener("keydown", (e) => {
+        const typed = e.key.length === 1 && !e.ctrlKey && !e.metaKey;      // not a shortcut such as Ctrl+C
+        if (typed || ["Enter", "Backspace", "Delete"].includes(e.key)) attention();
+      });
+    }
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && keys.open) { keys.open = false; keys.querySelector("summary").focus(); }
     });
     document.addEventListener("click", (e) => {
-      if (keys.open && !keys.contains(e.target)) keys.open = false;
+      if (keys.open && !keys.contains(e.target) && !e.target.closest("[data-open-keys]")) keys.open = false;
     });
   }
 })();

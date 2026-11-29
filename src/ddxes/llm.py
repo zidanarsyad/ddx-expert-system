@@ -48,6 +48,21 @@ class LLMError(RuntimeError):
         self.attempts = attempts
 
 
+QUOTA_WORDS = ("quota", "rate limit", "rate_limit", "exhausted", "insufficient", "credit")
+
+
+def key_problem(err: Exception) -> str | None:
+    """Why the providers refused, when another key would help: 'exhausted' when a quota or credit is used up (HTTP 429
+    or 402, or the provider says so), 'refused' when the key itself was rejected (HTTP 401 or 403); otherwise None,
+    for example after a lost connection or an unusable answer."""
+    reasons = [r for _p, _m, r in getattr(err, "attempts", None) or []]
+    if any(r.startswith(("HTTP 429", "HTTP 402")) or any(w in r.lower() for w in QUOTA_WORDS) for r in reasons):
+        return "exhausted"
+    if any(r.startswith(("HTTP 401", "HTTP 403")) for r in reasons):
+        return "refused"
+    return None
+
+
 @dataclass
 class Reply:
     data: dict

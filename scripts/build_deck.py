@@ -412,7 +412,7 @@ def build(kb):
     text(s, X0 + 16, 428, X1 - X0 - 32, 42,
          [[("Deliverables: ", {"font": BOLD, "color": BLUE}),
            ("report (PDF, FMIPA UGM format) · this presentation · repository ddx-expert-system with a README on how "
-            "to run it — 134 tests, every result reproducible from the raw data", {})]],
+            "to run it — 136 tests, every result reproducible from the raw data", {})]],
          size=12, anchor=MSO_ANCHOR.MIDDLE)
 
     # 3 ------------------------------------------------------------------- problem, objectives, domain
@@ -1247,8 +1247,8 @@ WHERE {
                   "it: a virtual environment, two pip commands, then the web interface (ddxes serve) or the "
                   "ddxes command line. The knowledge graph and the processed data are committed, so the system runs "
                   "immediately; the scripts rebuild everything from the raw DDXPlus files, including the figures, the "
-                  "report and this deck. There are 134 automated tests. The optional free-text intake needs an API key "
-                  "for Groq, Gemini or OpenRouter in a local .env file, which is never committed. GraphDB is optional "
+                  "report and this deck. There are 136 automated tests. The optional free-text intake needs an API key "
+                  "for Groq, Gemini or OpenRouter, in a local .env file (never committed) or the sidebar. GraphDB is optional "
                   "too: with GraphDB Desktop running, scripts/load_graphdb.py loads the graph into it, and the SPARQL "
                   "tab of each result writes that run there.")
     code(s, X0, 106, 470, 300, """git clone https://github.com/zidanarsyad/ddx-expert-system.git
@@ -1265,7 +1265,7 @@ ddxes consult                 # why / how / triage
 ddxes sparql queries/q08-provenance.rq
 ddxes intake "Bapak 39 tahun, sesak napas"   # key in .env
 python -I scripts/load_graphdb.py   # optional: GraphDB
-pytest                        # 134 tests""", size=11.5)
+pytest                        # 136 tests""", size=11.5)
     layout = [("knowledge/rules.yaml", "the rule base and its sources"),
               ("kg/*.ttl", "ontology, knowledge base, rules, statistics, cases, closure"),
               ("src/ddxes/", "engine, certainty factors, explanation, provenance, consultation, GraphDB"),

@@ -175,7 +175,16 @@ def test_language_model_key_sidebar(app, monkeypatch):
         monkeypatch.delenv(var, raising=False)
     page = call(app, "GET", "/consult")[2]
     assert "Language-model key" in page and "None: the free-text intake is off" in page
-    assert "Or describe the patient in your own words" not in page
+    # without a key the box is shown but disabled, says where to enter a key, and nothing asks for attention yet
+    assert "Or describe the patient in your own words" in page and 'readonly aria-disabled="true"' in page
+    assert "Enter your language-model key to use this box" in page and 'href="#llm-key" data-open-keys' in page
+    assert "keys--attn" not in page and "btn--attn" not in page
+    # a description sent anyway is not read; the page highlights both key buttons instead (top bar and under the box)
+    monkeypatch.setattr(intake, "read", lambda *a, **k: pytest.fail("the intake ran without a key"))
+    status, _, tried = call(app, "POST", "/consult/intake", form={"text": TEXT})
+    assert status == 200 and 'class="keys keys--attn"' in tried and "Enter your language-model key" in tried
+    assert '<a class="btn btn--quiet btn--attn" href="#llm-key" data-open-keys>Enter a key</a>' in tried
+    assert call(app, "POST", "/consult/intake", form={"text": ""})[0] == 200      # even an empty one gets the advice
 
     key = "gsk_TEST-0123456789-abcd"
     status, headers, _ = call(app, "POST", "/settings/llm", form={"provider": "groq", "key": key, "model": "",
@@ -186,7 +195,7 @@ def test_language_model_key_sidebar(app, monkeypatch):
     cookies = {"ddxes_llm": cookie.split(";")[0].split("=", 1)[1]}
     page = call(app, "GET", "/consult", cookies=cookies)[2]
     assert "Your Groq key ending in …abcd" in page and key not in page
-    assert "Or describe the patient in your own words" in page
+    assert "Or describe the patient in your own words" in page and 'aria-disabled="true"' not in page
 
     seen = {}
     def fake_read(kb, text, **k):
@@ -280,3 +289,25 @@ def test_graphdb_is_off_when_deployed(app, monkeypatch):
     assert "Add this case to GraphDB" not in page and "Open in GraphDB" not in page and "--add-file" in page
     status, headers, _ = call(app, "POST", "/graphdb/push", form={"target": "T002456", "next": "/cases?patient=T002456"})
     assert status == 303 and "graphdb_error=" in dict(headers)["location"]
+
+
+def test_used_up_or_refused_key_points_to_the_sidebar(app, monkeypatch):
+    """A provider that refuses for lack of quota (HTTP 429) or rejects the key (HTTP 401) gets advice, the highlighted
+    Language model button and an "Enter another key" button in the warning; any other failure only reports the error."""
+    from ddxes import intake, llm
+    from test_intake import TEXT
+    monkeypatch.setattr(llm, "configured", lambda *a, **k: [(llm.PROVIDERS[0], "test-model", "not-a-key")])
+    cases = [("HTTP 429: Rate limit reached for model m on tokens per day (TPD)", "quota is used up", True),
+             ("HTTP 401: Invalid API Key", "the provider refused the key", True),
+             ("no connection: timed out", "no language model answered", False)]
+    for reason, advice, attention in cases:
+        def fail(*a, _reason=reason, **k):
+            raise llm.LLMError(f"no language model answered (groq m: {_reason})", [("groq", "m", _reason)])
+        monkeypatch.setattr(intake, "read", fail)
+        status, _, page = call(app, "POST", "/consult/intake", form={"text": TEXT})
+        assert status == 200 and advice in page and "could not be read" in page, reason
+        assert ('class="keys keys--attn"' in page) is attention, reason
+        assert ('btn--attn" href="#llm-key" data-open-keys>Enter another key</a>' in page) is attention, reason
+    page = call(app, "GET", "/consult")[2]
+    assert 'aria-disabled="true"' not in page and "keys--attn" not in page      # with a key the box is enabled
+    assert "btn--attn" not in page and "Enter a key</a>" not in page

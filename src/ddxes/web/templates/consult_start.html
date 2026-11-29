@@ -20,20 +20,37 @@
     <button class="btn btn--primary btn--lg" type="submit">Start consultation</button>
   </form>
 
-  {% if intake_ready %}
-  <form class="intake" method="post" action="/consult/intake">
+  {# The free-text intake needs a language-model key. Without one the box stays visible but disabled (read-only and
+     aria-disabled, so that a try can still be noticed: app.js then highlights the key buttons, the Language model
+     button in the top bar and the "Enter a key" button under the box, and a description sent without scripts gets the
+     same highlight from the server), and says where to enter a key. A key whose quota is used up, or that the provider
+     refused, gets the highlight too, with an "Enter another key" button in the warning. #}
+  {% set attn = " btn--attn" if keys_attention else "" %}
+  <form class="intake{% if not intake_ready %} intake--off{% endif %}" method="post" action="/consult/intake">
     <label class="intake__label" for="description">Or describe the patient in your own words</label>
     <textarea class="intake__text" id="description" name="text" rows="3" maxlength="1500" required
-      placeholder="Saya laki-laki 39 tahun, sesak napas sejak pagi, betis kanan bengkak, dua minggu lalu operasi lutut.">{{ text or "" }}</textarea>
-    {% if intake_error %}<p class="callout callout--warn">The description could not be read: {{ intake_error }}</p>{% endif %}
+      {% if not intake_ready %}readonly aria-disabled="true" aria-describedby="intake-key" {% endif %}placeholder="Saya laki-laki 39 tahun, sesak napas sejak pagi, betis kanan bengkak, dua minggu lalu operasi lutut.">{{ text or "" }}</textarea>
+    {% if intake_error %}
+    <div class="callout callout--warn intake__key" role="alert">
+      <p>The description could not be read: {{ intake_error }}</p>
+      {% if keys_attention %}<a class="btn btn--quiet{{ attn }}" href="#llm-key" data-open-keys>Enter another key</a>{% endif %}
+    </div>
+    {% endif %}
+    {% if not intake_ready %}
+    <div class="callout intake__key" id="intake-key" role="status">
+      <p><b>Enter your language-model key to use this box.</b> Open <i>Language model</i> at the top of the page and paste
+        a key from Groq, Google AI Studio or OpenRouter (Groq and Google offer free keys). The key stays in this browser.
+        Everything else in DDX-ES works without one.</p>
+      <a class="btn btn--quiet{{ attn }}" href="#llm-key" data-open-keys>Enter a key</a>
+    </div>
+    {% endif %}
     <div class="intake__row">
-      <button class="btn btn--primary" type="submit">Read the description</button>
-      <p class="note">English or Bahasa Indonesia. A language model ({{ intake_model }}) maps the words onto the
-        questionnaire and you check its reading before the consultation starts; the rules still make every conclusion.
-        The text is sent to that provider, so use invented cases only.</p>
+      <button class="btn btn--primary" type="submit"{% if not intake_ready %} aria-disabled="true"{% endif %}>Read the description</button>
+      <p class="note">English or Bahasa Indonesia. A language model{% if intake_model %} ({{ intake_model }}){% endif %}
+        maps the words onto the questionnaire and you check its reading before the consultation starts; the rules still
+        make every conclusion. The text is sent to that provider, so use invented cases only.</p>
     </div>
   </form>
-  {% endif %}
 
   <ol class="steps">
     <li><h2>It asks</h2><p>One question at a time: the one that best separates the hypotheses it still holds, or the

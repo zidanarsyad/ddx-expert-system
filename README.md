@@ -109,11 +109,20 @@ the reference differential of DDXPlus), paired bars for how often a feature occu
 others, a bar centred on zero for the weight of each piece of evidence, precision bars in the rule list and a
 five-step meter for severity.
 
-A **Language model** button at the top right opens a sidebar where a user can enter an API key for the free-text
-intake (Groq, Google Gemini or OpenRouter, with an optional model). The key stays in that browser: it is kept in an
-HttpOnly cookie, sent to the server with each request and passed to the provider only when a description is read.
-It is not stored on the server, and the page shows only its last four characters. Without one, the server's key
+A **Language model** button at the top of every page opens a sidebar where a user can enter an API key for the
+free-text intake (Groq, Google Gemini or OpenRouter, with an optional model). The key stays in that browser: it is kept
+in an HttpOnly cookie, sent to the server with each request and passed to the provider only when a description is
+read. It is not stored on the server, and the page shows only its last four characters. Without one, the server's key
 from `.env`, if any, is used.
+
+With no key at all, the free-text box is still shown, but read-only and marked `aria-disabled`, with a note that says
+where to enter a key; everything else works as before. A try of the box (a click, a typed character or *Read the
+description*) highlights the two key buttons: *Language model* in the top bar and *Enter a key* under the box, which
+stays in view on a phone, where the top bar has scrolled away. Opening the sidebar clears the highlight. When every
+provider refuses, `llm.key_problem` sorts the attempts by their HTTP status: a quota or credit that is used up (429 or
+402, or a provider message that says so) or a rejected key (401 or 403) gets advice to enter another key, an *Enter
+another key* button and the same highlight; a lost connection or an unusable answer is only reported. The server sets
+the highlight as well, so it also works without JavaScript.
 
 ### Command line
 
@@ -282,7 +291,8 @@ vercel deploy --prod
 ```
 
 The optional free-text intake reads its key from an environment variable of the Vercel project, for example
-`vercel env add GROQ_API_KEY production` followed by a new deployment; without a key the intake box is not shown.
+`vercel env add GROQ_API_KEY production` followed by a new deployment; without one the intake box is shown disabled
+and points to the sidebar.
 On a public deployment every visitor's description is read with that key and counts against its quota. Visitors
 can instead enter their own key in the sidebar, which needs no key on the server at all.
 
@@ -293,11 +303,12 @@ pip install pytest
 pytest
 ```
 
-134 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
+136 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
 the YAML ⇄ RDF round trip, the OWL 2 RL entailments the engine relies on, the engine on hand-made and DDXPlus
 cases, explanations, provenance, the consultation (including its independence of the hash seed), the web interface
-(including a consultation continued by a fresh process from its cookie, the language-model key sidebar, and writing
-a case into GraphDB, with the rows of its SPARQL tab under two hash seeds), and the free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
+(including a consultation continued by a fresh process from its cookie, the language-model key sidebar, the disabled
+intake box and the advice after a used-up or refused key, and writing a case into GraphDB, with the rows of its
+SPARQL tab under two hash seeds), and the free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
 of network access, keys and a running GraphDB.
 
 ## Live demo (about 5 minutes)
