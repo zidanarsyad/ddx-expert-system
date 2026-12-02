@@ -14,8 +14,10 @@
     <textarea id="query" name="query" class="code code--editor" spellcheck="false" rows="16">{{ query }}</textarea>
     <div class="sparql__opts">
       <label class="check"><input type="checkbox" name="with_cases"{% if with_cases %} checked{% endif %}> Include the 980 demo patients</label>
-      <label class="sparql__patient">Add the consultation of patient
+      <label class="sparql__patient">Add the run of demo patient
         <input type="text" name="patient" value="{{ patient }}" placeholder="T002456" pattern="[A-Za-z0-9_]*" size="9"></label>
+      {# the visitor's own consultation lives in the browser's cookie; the server rebuilds it for the query #}
+      {% if mine %}<label class="check"><input type="checkbox" name="with_consultation"{% if with_mine %} checked{% endif %}> Add my consultation <code>{{ mine }}</code></label>{% endif %}
       <button class="btn btn--primary" type="submit">Run query <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
     </div>
   </form>

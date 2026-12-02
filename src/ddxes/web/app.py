@@ -376,6 +376,7 @@ async def consult(request: Request) -> Response:
         "explain": V.explanation(svc, res, qp.get("tab", "how"), qp.get("d")) if show else None,
         "show": show, "base": "/consult?explain=1&", "ttl": "/consult/provenance.ttl",
         "path": "/consult", "keep": {"explain": "1"}, "graphdb": _graphdb_ctx(request, "consultation"),
+        "sparql_params": "consultation=1",
     }
     return render(request, "consult.html", "consult", **ctx)
 
@@ -549,7 +550,7 @@ async def cases(request: Request) -> Response:
         "result": V.result_view(svc, result),
         "explain": V.explanation(svc, result, qp.get("tab", "how"), qp.get("d")),
         "base": f"/cases?patient={pid}&", "ttl": f"/cases/{pid}/provenance.ttl",
-        "path": "/cases", "keep": {"patient": pid}, "sparql_patient": pid, "graphdb": _graphdb_ctx(request, pid),
+        "path": "/cases", "keep": {"patient": pid}, "sparql_params": f"patient={pid}", "graphdb": _graphdb_ctx(request, pid),
     }
     return render(request, "cases.html", "cases", **ctx)
 
@@ -598,23 +599,42 @@ async def kb_page(request: Request) -> Response:
 WITH_PATIENT = re.compile(r"--with-patient\s+(\w+)")
 
 
+NO_CONSULTATION = ("There is no consultation in this browser. Start one on the Consultation page; it is kept in this "
+                   "browser's cookie for 12 hours.")
+
+
 async def sparql(request: Request) -> Response:
+    """The SPARQL page. Besides the knowledge graph it can query the demo patients, the run of one demo patient and
+    the visitor's own consultation, which lives only in the browser's cookie and is rebuilt from it here. A query
+    handed over by a result page (the SPARQL tab) runs at once, over the same graph as on that tab."""
     svc = await run_in_threadpool(V.Services.get)
     examples = V.examples()
     by_key = {e["key"]: e for e in examples}
-    result = None
+    _token, state = await run_in_threadpool(_session, request)
+    mine = state.cons.result if state is not None else None
+    result, with_mine = None, False
+
+    async def run(query, with_cases, patient):
+        if not query.strip():
+            return {"error": "Write a query first, or pick one of the examples."}
+        if with_mine and mine is None:
+            return {"error": NO_CONSULTATION}
+        return await run_in_threadpool(V.run_sparql, svc, query, with_cases, patient, mine if with_mine else None)
+
     if request.method == "POST":
         form = await request.form()
         query = form.get("query", "")
         with_cases = form.get("with_cases") == "on"
+        with_mine = form.get("with_consultation") == "on"
         patient = (form.get("patient") or "").strip()
         example = form.get("example") if form.get("example") in by_key else None
-        result = await run_in_threadpool(V.run_sparql, svc, query, with_cases, patient) if query.strip() else \
-            {"error": "Write a query first, or pick one of the examples."}
+        result = await run(query, with_cases, patient)
     elif request.query_params.get("query"):            # a query handed over by a result page (SPARQL tab)
         qp = request.query_params
         query, example, with_cases = qp["query"][:20000], None, False
         patient = qp.get("patient", "") if qp.get("patient", "") in svc.patient else ""
+        with_mine = qp.get("consultation") == "1"
+        result = await run(query, with_cases, patient)
     else:
         example = request.query_params.get("example")
         example = example if example in by_key else examples[0]["key"]
@@ -622,8 +642,9 @@ async def sparql(request: Request) -> Response:
         hint = WITH_PATIENT.search(query.splitlines()[0]) if query else None
         patient = hint.group(1) if hint else ""
         with_cases = False
+    mine_iri = f":Patient_{mine.case.id.replace(' ', '_')}" if mine is not None else ""
     return render(request, "sparql.html", "sparql", examples=examples, example=example, query=query,
-                  with_cases=with_cases, patient=patient, result=result)
+                  with_cases=with_cases, patient=patient, result=result, mine=mine_iri, with_mine=with_mine)
 
 
 # ------------------------------------------------------------------------------------------------ evaluation

@@ -24713,6 +24713,37 @@
   "URL": "https://www.w3.org/TR/2013/REC-sparql11-query-20130321/"
  },
  {
+  "id": "gearon2013",
+  "type": "report",
+  "author": [
+   {
+    "family": "Gearon",
+    "given": "Paula"
+   },
+   {
+    "family": "Passant",
+    "given": "Alexandre"
+   },
+   {
+    "family": "Polleres",
+    "given": "Axel"
+   }
+  ],
+  "title": "SPARQL 1.1 Update",
+  "genre": "W3C Recommendation",
+  "publisher": "World Wide Web Consortium",
+  "issued": {
+   "date-parts": [
+    [
+     2013,
+     3,
+     21
+    ]
+   ]
+  },
+  "URL": "https://www.w3.org/TR/2013/REC-sparql11-update-20130321/"
+ },
+ {
   "id": "motik2012",
   "type": "report",
   "author": [

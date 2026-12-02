@@ -171,6 +171,9 @@
     rules there. After every run it writes its conclusions back into the graph as PROV-O (the Provenance tab). The
     queries below read the result shown above back from the graph, {{ sq.triples|thousands }} triples, of which
     {{ sq.provenance_triples|thousands }} describe this case as <code>{{ sq.case }}</code>.</p>
+  {# GraphDB gives the same rows once the run is in it. A local server writes it there (the button); a hosted one
+     cannot reach GraphDB on the visitor's computer, so it hands over the run as a SPARQL update to paste into the
+     Workbench. The "Open in GraphDB" links work in both cases: the browser opens the visitor's own Workbench. #}
   {% if graphdb %}
   {% set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") %}
   <div class="gdb">
@@ -182,12 +185,31 @@
     </form>
     <p class="note">GraphDB Desktop gives the same rows once the case is in it. The button writes this run into the
       repository <code>{{ graphdb.repo }}</code> at {{ graphdb.url }} as the named graph <code>&lt;{{ sq.graph }}&gt;</code>,
-      replacing an earlier copy; <b>Open in GraphDB</b> under each query then opens the query in the Workbench.</p>
+      replacing an earlier copy; <b>Open in GraphDB</b> under each query then opens the query in the Workbench. The
+      SPARQL update below does the same from the Workbench.</p>
     {% else %}
-    <p class="note">GraphDB runs on your own computer, which this server cannot reach. To get the same rows in GraphDB
-      Desktop, download the Turtle file on the Provenance tab, load it with
-      <code>python -I scripts/load_graphdb.py --add-file FILE.ttl</code> and run the queries below in the Workbench.</p>
+    <div class="gdb__row">
+      <button class="btn btn--quiet" type="button" data-copy="gdb-update" hidden>{{ icon("copy", "btn__icon") }}Copy the update that adds this case</button>
+      <span class="note gdb__status" data-copy-status="gdb-update" role="status"></span>
+    </div>
+    <p class="note">GraphDB runs on your own computer, which this server cannot reach, so the case goes in from your
+      side: paste the SPARQL update below into the SPARQL editor of the GraphDB Workbench, with the repository
+      <code>{{ graphdb.repo }}</code> selected, and run it once. It writes this run into the named graph
+      <code>&lt;{{ sq.graph }}&gt;</code>, replacing an earlier copy. <b>Open in GraphDB</b> under each query then
+      opens the query in your Workbench, which gives the same rows. The repository has to hold the knowledge graph
+      first (<code>scripts/load_graphdb.py</code>).</p>
     {% endif %}
+    <details class="gdb__update">
+      <summary>The SPARQL update: {{ sq.workbench_update.triples|thousands }} triples of <code>{{ sq.workbench_update.case }}</code></summary>
+      {% if graphdb.enabled %}
+      <div class="gdb__row">
+        <button class="btn btn--quiet" type="button" data-copy="gdb-update" hidden>{{ icon("copy", "btn__icon") }}Copy</button>
+        <span class="note gdb__status" data-copy-status="gdb-update" role="status"></span>
+      </div>
+      {% endif %}
+      <textarea class="code gdb__text" id="gdb-update" rows="12" readonly spellcheck="false"
+        aria-label="SPARQL update that writes this case into GraphDB">{{ sq.workbench_update.text }}</textarea>
+    </details>
     {% if graphdb.added %}<p class="callout callout--ok" role="status">Added to GraphDB: {{ graphdb.added }}.</p>{% endif %}
     {% if graphdb.error %}<p class="callout callout--warn" role="alert">{{ graphdb.error }}</p>{% endif %}
   </div>
@@ -199,9 +221,9 @@
   {% if q.error %}
   <pre class="callout callout--warn code">{{ q.error }}</pre>
   {% else %}
-  <p class="note">{{ q.count }} row{{ "s" if q.count != 1 }} in {{ "%.0f"|format(q.ms) }} ms{% if sparql_patient %} ·
-    <a href="/sparql?patient={{ sparql_patient }}&amp;query={{ q.query|urlencode }}">Open on the SPARQL page</a>{% endif %}
-    {%- if graphdb and graphdb.enabled %} ·
+  <p class="note">{{ q.count }} row{{ "s" if q.count != 1 }} in {{ "%.0f"|format(q.ms) }} ms{% if sparql_params %} ·
+    <a href="/sparql?{{ sparql_params }}&amp;query={{ q.query|urlencode }}">Open on the SPARQL page</a>{% endif %}
+    {%- if graphdb %} ·
     <a href="{{ graphdb.workbench(q.query) }}" target="_blank" rel="noopener">Open in GraphDB</a>{% endif %}</p>
   <div class="table-wrap">
   <table class="table table--compact">

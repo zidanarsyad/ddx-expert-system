@@ -7,12 +7,15 @@ consultation) exists there only after it is written in: this module puts the run
 SPARQL tab of the web interface then returns the same rows in GraphDB.
 
 GraphDB is a local server: `DDXES_GRAPHDB_URL` (default http://localhost:7200) and `DDXES_GRAPHDB_REPO` (default ddx-es)
-say where it is. On a hosted deployment such as Vercel there is no GraphDB, so writing is switched off there; the
-Turtle file of a run can be loaded instead with `scripts/load_graphdb.py --add-file`.
+say where it is. A hosted deployment such as Vercel cannot reach a GraphDB on the visitor's computer, so writing is
+switched off there. The visitor's own browser can reach it, though, so the page hands over the same run as a SPARQL
+update (update_text) to paste into the GraphDB Workbench, and its "Open in GraphDB" links open that Workbench. The
+Turtle file of a run can also be loaded with `scripts/load_graphdb.py --add-file`.
 """
 from __future__ import annotations
 
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -81,6 +84,41 @@ def push_result(result, kb, *, include_case: bool = True, url: str | None = None
     base, rep = settings()
     return {"graph": graph, "triples": len(g), "case": f":Patient_{result.case.id.replace(' ', '_')}",
             "url": (url or base).rstrip("/"), "repo": repo or rep}
+
+
+_DIRECTIVE = re.compile(r"(?:@prefix\s+(\S*):\s*<([^>]*)>\s*\.|PREFIX\s+(\S*):\s*<([^>]*)>)\s*$", re.I)
+
+
+def update_text(result, kb, *, include_case: bool = True) -> dict:
+    """The run as a SPARQL update for the GraphDB Workbench, which does over SPARQL what push_result() does over HTTP:
+    it drops the named graph of the case (an earlier copy) and inserts the run's PROV-O graph into it, the same
+    triples that push_result() sends. Pasted into the Workbench's SPARQL editor and run once, it puts the case into a
+    GraphDB that the server cannot reach. The triples are written in Turtle syntax, which SPARQL shares: the
+    @prefix lines become PREFIX declarations and the statements go unchanged into INSERT DATA. Returns the text, the
+    number of triples, the named graph and the case's IRI."""
+    from .provenance import result_to_graph
+    return graph_update(result_to_graph(result, kb, include_case=include_case), result.case.id)
+
+
+def graph_update(g, case_id: str) -> dict:
+    """update_text() for a run's PROV-O graph `g` that is already built."""
+    graph = graph_iri(case_id)
+    case = f":Patient_{case_id.replace(' ', '_')}"
+    prefixes, lines = [], g.serialize(format="turtle").splitlines()
+    while lines and (not lines[0].strip() or _DIRECTIVE.match(lines[0].strip())):   # rdflib writes them first
+        m = _DIRECTIVE.match(lines.pop(0).strip())
+        if m:
+            name, iri = (m.group(1), m.group(2)) if m.group(2) is not None else (m.group(3), m.group(4))
+            prefixes.append(f"PREFIX {name}: <{iri}>")
+    body = lines
+    _url, repo = settings()
+    text = (f"# DDX-ES: write the run of {case} ({len(g)} triples) into GraphDB.\n"
+            f"# Paste this into the SPARQL editor of the GraphDB Workbench, with the repository {repo} selected, and run\n"
+            f"# it once. It replaces an earlier copy of the case: the named graph below is dropped and filled again.\n"
+            f"DROP SILENT GRAPH <{graph}> ;\n"
+            + "\n".join(prefixes)
+            + f"\nINSERT DATA {{\nGRAPH <{graph}> {{\n" + "\n".join(body).strip() + "\n}\n}\n")
+    return {"text": text, "triples": len(g), "graph": graph, "case": case}
 
 
 def push_file(path: Path, *, url: str | None = None, repo: str | None = None) -> dict:

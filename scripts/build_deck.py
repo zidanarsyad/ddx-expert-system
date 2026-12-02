@@ -412,7 +412,7 @@ def build(kb):
     text(s, X0 + 16, 428, X1 - X0 - 32, 42,
          [[("Deliverables: ", {"font": BOLD, "color": BLUE}),
            ("report (PDF, FMIPA UGM format) · this presentation · repository ddx-expert-system with a README on how "
-            "to run it — 136 tests, every result reproducible from the raw data", {})]],
+            "to run it — 138 tests, every result reproducible from the raw data", {})]],
          size=12, anchor=MSO_ANCHOR.MIDDLE)
 
     # 3 ------------------------------------------------------------------- problem, objectives, domain
@@ -1025,9 +1025,11 @@ write the run to the graph as PROV-O""", size=11, label="Algorithm: one inferenc
                   "in an order SPARQL leaves open, which in rdflib even changes with Python's hash seed, so the "
                   "symptom lists are concatenated from a sorted subquery. Checked cell by cell on T002456 and on the "
                   "consultation 'male 25 tahun, cough berdahak, panas, meriang, ngomel2': all four queries give the "
-                  "same rows in both stores. The deployed site cannot reach a GraphDB on your computer; there you "
-                  "download the Turtle file and load it with load_graphdb.py --add-file. Section 5.6 of the report "
-                  "describes all of this, with a sequence diagram and Algorithm 5.1.")
+                  "same rows in both stores. The deployed site cannot reach a GraphDB on your computer, but your "
+                  "browser can: there the tab gives the same run as a SPARQL update, DROP SILENT GRAPH and then "
+                  "INSERT DATA into that named graph, with a Copy button. Pasted into the Workbench's SPARQL editor "
+                  "and run once, it writes the same triples as the button, and Open in GraphDB works there too. "
+                  "Section 5.6 of the report describes all of this, with a sequence diagram and Algorithm 5.1.")
     code(s, X0, 106, 400, 222, """# q08: why is this case an emergency?
 SELECT ?level ?ruleCode ?used ?citation
 WHERE {
@@ -1247,7 +1249,7 @@ WHERE {
                   "it: a virtual environment, two pip commands, then the web interface (ddxes serve) or the "
                   "ddxes command line. The knowledge graph and the processed data are committed, so the system runs "
                   "immediately; the scripts rebuild everything from the raw DDXPlus files, including the figures, the "
-                  "report and this deck. There are 136 automated tests. The optional free-text intake needs an API key "
+                  "report and this deck. There are 138 automated tests. The optional free-text intake needs an API key "
                   "for Groq, Gemini or OpenRouter, in a local .env file (never committed) or the sidebar. GraphDB is optional "
                   "too: with GraphDB Desktop running, scripts/load_graphdb.py loads the graph into it, and the SPARQL "
                   "tab of each result writes that run there.")
@@ -1265,7 +1267,7 @@ ddxes consult                 # why / how / triage
 ddxes sparql queries/q08-provenance.rq
 ddxes intake "Bapak 39 tahun, sesak napas"   # key in .env
 python -I scripts/load_graphdb.py   # optional: GraphDB
-pytest                        # 136 tests""", size=11.5)
+pytest                        # 138 tests""", size=11.5)
     layout = [("knowledge/rules.yaml", "the rule base and its sources"),
               ("kg/*.ttl", "ontology, knowledge base, rules, statistics, cases, closure"),
               ("src/ddxes/", "engine, certainty factors, explanation, provenance, consultation, GraphDB"),

@@ -140,6 +140,30 @@
     });
   }
 
+  // Copy buttons: data-copy names the element whose text goes to the clipboard (the SPARQL update of the GraphDB box).
+  // They are hidden in the HTML and shown here, since they need this file; without it the text can be selected by hand.
+  // Where the clipboard is refused, the text is selected instead, ready for Ctrl+C.
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    const src = document.getElementById(btn.dataset.copy);
+    if (!src) return;
+    btn.hidden = false;
+    const status = document.querySelector(`[data-copy-status="${CSS.escape(btn.dataset.copy)}"]`);
+    const say = (msg) => { if (status) status.textContent = msg; };
+    btn.addEventListener("click", async () => {
+      const text = src.value ?? src.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        say("Copied. Paste it into the SPARQL editor of the GraphDB Workbench and run it.");
+      } catch {
+        const box = src.closest("details");
+        if (box) box.open = true;
+        src.focus();
+        src.select();
+        say("Selected. Press Ctrl+C (Cmd+C on a Mac) to copy it.");
+      }
+    });
+  });
+
   // The language-model key sidebar is a <details>: it opens and closes without this file. Here it also closes on
   // Escape and on a click outside it, puts the cursor in the key field when it opens, and opens from any element
   // marked data-open-keys (the "Enter a key" button of the disabled free-text box).

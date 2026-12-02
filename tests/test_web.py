@@ -254,6 +254,7 @@ def test_add_a_case_to_graphdb(app, monkeypatch):
     cid = _case_of(page).removeprefix(":Patient_")
     assert "Add this case to GraphDB" in page and page.count(">Open in GraphDB</a>") == 4
     assert "http://localhost:7200/sparql?repositoryId=ddx-es&amp;query=PREFIX" in page
+    assert f"DROP SILENT GRAPH &lt;http://example.org/ddx/graph/provenance-{cid}&gt;" in page   # the update, as well
     status, headers, _ = call(app, "POST", "/graphdb/push", form={"target": "consultation",
                                                                   "next": SPARQL_TAB + "#explanation"}, cookies=cookies)
     location = dict(headers)["location"]
@@ -281,14 +282,61 @@ def test_add_a_case_to_graphdb(app, monkeypatch):
 
 
 def test_graphdb_is_off_when_deployed(app, monkeypatch):
-    """A hosted deployment cannot reach GraphDB on the visitor's computer: no button, and the route refuses."""
+    """A hosted deployment cannot reach GraphDB on the visitor's computer: no button, and the route refuses. The page
+    hands over the run as a SPARQL update instead, and its links open the visitor's own Workbench."""
     from ddxes import graphdb
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.setattr(graphdb, "put_turtle", lambda *a, **k: pytest.fail("GraphDB written to on Vercel"))
     page = call(app, "GET", "/cases?patient=T002456&tab=sparql")[2]
-    assert "Add this case to GraphDB" not in page and "Open in GraphDB" not in page and "--add-file" in page
+    assert "Add this case to GraphDB" not in page and "this server cannot reach" in page
+    assert 'data-copy="gdb-update"' in page and 'id="gdb-update"' in page
+    assert "DROP SILENT GRAPH &lt;http://example.org/ddx/graph/provenance-T002456&gt;" in page
+    assert page.count(">Open in GraphDB</a>") == 4 and "http://localhost:7200/sparql?repositoryId=ddx-es" in page
     status, headers, _ = call(app, "POST", "/graphdb/push", form={"target": "T002456", "next": "/cases?patient=T002456"})
     assert status == 303 and "graphdb_error=" in dict(headers)["location"]
+
+
+def test_update_for_the_workbench_writes_the_run():
+    """The SPARQL update handed to the Workbench, applied to an empty store, gives exactly the run's PROV-O graph in
+    the case's named graph (with or without the patient's answers), and running it again replaces it."""
+    from rdflib import Dataset, URIRef
+    from rdflib.compare import isomorphic
+
+    from ddxes import graphdb
+    from ddxes.provenance import result_to_graph
+    from ddxes.web import views as V
+    svc = V.Services.get()
+    res = svc.case_result("T002456")
+    for include_case in (False, True):
+        g = result_to_graph(res, svc.kb, include_case=include_case)
+        up = graphdb.graph_update(g, res.case.id)
+        assert up["graph"] == "http://example.org/ddx/graph/provenance-T002456" and up["triples"] == len(g)
+        assert up["text"].startswith("# DDX-ES") and "\nDROP SILENT GRAPH <" in up["text"]
+        ds = Dataset()
+        ds.update(up["text"])
+        ds.update(up["text"])
+        assert isomorphic(ds.graph(URIRef(up["graph"])), g), include_case
+        assert len(ds.default_graph) == 0                   # nothing outside the named graph
+
+
+def test_sparql_page_reads_your_consultation(app):
+    """A consultation lives only in the browser's cookie. Its SPARQL tab links to the SPARQL page, which rebuilds it
+    from the cookie and returns the same rows; without the cookie the page says so instead of returning nothing."""
+    _page, cookies = _run_consultation(app)
+    tab = call(app, "GET", SPARQL_TAB, cookies=cookies)[2]
+    counts = [int(n) for n in re.findall(r"(\d+) rows? in \d+ ms", tab)]
+    links = [h.replace("&amp;", "&") for h in re.findall(r'href="(/sparql\?consultation=1&amp;query=[^"]+)"', tab)]
+    assert len(counts) == len(links) == 4
+    case = _case_of(tab)
+    for n, link in zip(counts, links):
+        page = call(app, "GET", link, cookies=cookies)[2]
+        found = re.search(r'id="res-title">\s*([\d,]+) rows?', page)
+        assert found and int(found.group(1).replace(",", "")) == n, link
+        assert f"your consultation {case}" in page and f"Add my consultation <code>{case}</code>" in page
+    assert "There is no consultation in this browser" in call(app, "GET", links[0])[2]
+    form = {"query": urllib.parse.parse_qs(links[0].partition("?")[2])["query"][0], "patient": "",
+            "with_consultation": "on"}
+    assert f"{counts[0]} row" in call(app, "POST", "/sparql", form=form, cookies=cookies)[2]
 
 
 def test_used_up_or_refused_key_points_to_the_sidebar(app, monkeypatch):

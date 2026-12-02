@@ -359,9 +359,13 @@ ORDER BY ?pathology"""),
 
 
 def result_queries(svc: Services, result) -> dict:
-    """Run the RESULT_QUERIES for one result: each query's text, its rows and its time."""
+    """Run the RESULT_QUERIES for one result: each query's text, its rows and its time. Also the SPARQL update that
+    writes this run into GraphDB from its Workbench (graphdb.update_text): for a demo patient only the run, since its
+    answers are in GraphDB's graph `cases` already, for a consultation the answers too, as the button would write."""
     t0 = time.perf_counter()
     prov = result_to_graph(result, svc.kb)
+    demo = result.case.id in svc.patient
+    update = graphdb.graph_update(result_to_graph(result, svc.kb, include_case=False) if demo else prov, result.case.id)
     g = svc.kb.graph + prov
     case = f":Patient_{result.case.id.replace(' ', '_')}"
     prefix = str(DDX)
@@ -378,7 +382,8 @@ def result_queries(svc: Services, result) -> dict:
         out.append({"key": key, "title": title, "question": question, "query": text,
                     "ms": (time.perf_counter() - t) * 1000, **entry})
     return {"queries": out, "case": case, "provenance_triples": len(prov), "triples": len(g),
-            "graph": graphdb.graph_iri(result.case.id), "ms": (time.perf_counter() - t0) * 1000}
+            "graph": graphdb.graph_iri(result.case.id), "workbench_update": update,   # not "update": dict.update
+            "ms": (time.perf_counter() - t0) * 1000}
 
 
 def _fmt_cell(x, prefix: str) -> str:
@@ -496,7 +501,9 @@ def examples() -> list:
     return out
 
 
-def run_sparql(svc: Services, query: str, with_cases: bool, patient: str) -> dict:
+def run_sparql(svc: Services, query: str, with_cases: bool, patient: str, consultation=None) -> dict:
+    """Run a query over the knowledge graph, plus on request the demo patients, the run of one demo patient and the
+    visitor's own consultation (its result, rebuilt from the browser's cookie), each written as PROV-O."""
     from rdflib import Graph
     from ..paths import DDX
     t0 = time.perf_counter()
@@ -510,7 +517,10 @@ def run_sparql(svc: Services, query: str, with_cases: bool, patient: str) -> dic
         if rec is None:
             return {"error": f"There is no demo patient {patient}. Patient identifiers look like T002456."}
         g = g + result_to_graph(svc.case_result(patient), svc.kb)
-        notes.append(f"the consultation of {patient}")
+        notes.append(f"the run of {patient}")
+    if consultation is not None:
+        g = g + result_to_graph(consultation, svc.kb)
+        notes.append(f"your consultation :Patient_{consultation.case.id.replace(' ', '_')}")
     try:
         res = g.query(query)
     except Exception as e:  # noqa: BLE001 - the parser's message is the most useful thing to show

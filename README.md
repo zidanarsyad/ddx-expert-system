@@ -95,12 +95,14 @@ connection, since its fonts are bundled. Pages:
   explanation tabs: HOW (a proof tree from the patient's answers through the rules to the conclusion), WHY NOT
   (each guideline rule with its conditions marked as holding, failing or not asked), concepts and scores, the rule
   trace, the PROV-O provenance as Turtle, and SPARQL: the queries that read this result back from the graph (the
-  differential, the triage with its rule and source, the rule firings, the exclusions), with their rows and a link
-  that opens each on the SPARQL page. A finished consultation has the same tabs.
+  differential, the triage with its rule and source, the rule firings, the exclusions), with their rows, a link
+  that opens each on the SPARQL page and one that opens it in the GraphDB Workbench. A finished consultation has the
+  same tabs.
 * **Knowledge base**: rules filtered by kind and fidelity, with their text, source and validation; pathologies;
   sources.
-* **SPARQL**: an editor with the 12 example queries. It can add the demo patients and a patient's consultation to
-  the graph.
+* **SPARQL**: an editor with the 12 example queries. It can add to the graph the demo patients, the run of one demo
+  patient and your own consultation, which the server rebuilds from your browser's cookie, so a query opened from a
+  consultation's SPARQL tab returns the same rows there.
 * **Evaluation**: accuracy, triage, ablation, the simulated consultations and the accuracy per pathology, drawn as
   bar and line charts, with the numbers of the accuracy chart one click away as a table.
 
@@ -219,8 +221,10 @@ a datatype or language tag, `"0.999804"^^xsd:decimal` or `"Pneumonia"@en`, where
 stored, `0.999804` or `Pneumonia`.) Each consultation is a case of its own, `:Patient_C` followed by eight
 hexadecimal digits, so consultations do not overwrite each other; pressing the button again replaces the copy of that
 case, for instance after more answers. The button needs the web interface and GraphDB on the same computer
-(`ddxes serve`). The deployed interface cannot reach GraphDB on your computer: download the Turtle file on the
-Provenance tab and load it with the script instead.
+(`ddxes serve`). The deployed interface cannot reach GraphDB on your computer, but your browser can: there the tab
+offers the run as a SPARQL update with a *Copy* button. Paste it into the SPARQL editor of the Workbench (repository
+`ddx-es`) and run it once; *Open in GraphDB*, shown on the deployed site as well, then returns the rows of the page.
+The local tab has the same update under *The SPARQL update*.
 
 How a run is written (`src/ddxes/graphdb.py`, route `POST /graphdb/push`):
 
@@ -234,6 +238,13 @@ How a run is written (`src/ddxes/graphdb.py`, route `POST /graphdb/push`):
 3. It sends the Turtle with `PUT /repositories/ddx-es/statements?context=<…/provenance-<id>>` (RDF4J REST API). A PUT
    with a context replaces that named graph and no other, so the request can be repeated safely.
 4. GraphDB updates its OWL 2 RL inferences, and the tab reports how many triples were written.
+
+The same run as a SPARQL update (`graphdb.update_text`), for the Workbench: the run's PROV-O graph is written as
+Turtle, whose triple syntax SPARQL shares, so the `@prefix` lines become `PREFIX` declarations and the statements go
+unchanged into `INSERT DATA { GRAPH <…/provenance-<id>> { … } }`. A `DROP SILENT GRAPH` of the same graph comes
+first, so running it again replaces the copy, as the PUT does. Checked by applying it to an empty rdflib dataset
+(exactly the run's triples, in that graph only) and by sending it to GraphDB for T002456 (708 triples) and a
+consultation (146 triples): the four queries returned the page's rows, in order.
 
 ```bash
 python -I scripts/load_graphdb.py --add-file consultation-provenance.ttl   # a run downloaded from the web interface
@@ -303,12 +314,13 @@ pip install pytest
 pytest
 ```
 
-136 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
+138 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
 the YAML ⇄ RDF round trip, the OWL 2 RL entailments the engine relies on, the engine on hand-made and DDXPlus
 cases, explanations, provenance, the consultation (including its independence of the hash seed), the web interface
 (including a consultation continued by a fresh process from its cookie, the language-model key sidebar, the disabled
-intake box and the advice after a used-up or refused key, and writing a case into GraphDB, with the rows of its
-SPARQL tab under two hash seeds), and the free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
+intake box and the advice after a used-up or refused key, writing a case into GraphDB, with the rows of its SPARQL
+tab under two hash seeds, the SPARQL update for the Workbench applied to an empty store, and the SPARQL page with
+your own consultation), and the free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
 of network access, keys and a running GraphDB.
 
 ## Live demo (about 5 minutes)
@@ -333,7 +345,8 @@ step should show.
    `http://example.org/ddx#Rule_D-PE-1` shows the rule with its source, the Wells score and the evidence it reads.
    In SPARQL, paste `queries/q05-red-flag-rules.rq`: 9 rows; switch *Include inferred data in results* off and run
    it again: 0 rows. Then, on the SPARQL tab of the consultation from step 1, press *Add this case to GraphDB* and
-   *Open in GraphDB* under a query: the Workbench returns the rows shown on the page.
+   *Open in GraphDB* under a query: the Workbench returns the rows shown on the page. On the deployed site, press
+   *Copy the update that adds this case* instead, paste it into the Workbench's SPARQL editor and run it.
 
 With a language-model key in `.env`, step 1 can also start from free text. Type *Bapak 39 tahun, sejak pagi sesak
 napas berat. Betis kanan bengkak sejak tiga hari, dan dua minggu lalu operasi lutut. Tidak demam, tidak batuk.* into
