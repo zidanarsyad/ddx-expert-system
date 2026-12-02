@@ -1,0 +1,40 @@
+{# The main-complaint picker (web/complaints.py), on the Consultation page and on the page that checks a description.
+   One radio button per complaint: the common complaints are buttons on top, and every complaint is listed under its
+   part of the body, where a common one is a second label of its button (a label "for" the same id). Without scripts it
+   is a plain set of radio buttons; app.js adds the filter, keeps the second labels in step and writes the complaint
+   chosen into the sentence above (data-cc-echo). #}
+{% macro complaint_picker(pk) -%}
+<fieldset class="cc" data-cc>
+  <legend class="cc__legend">Main complaint <span class="cc__why">the one that brought the patient in</span></legend>
+  <div class="cc__find" data-cc-find hidden>
+    <label class="sr" for="cc-filter">Find a complaint by a word</label>
+    <input class="cc__filter" id="cc-filter" type="search" placeholder="Find a complaint: rash, dizzy, sesak…" autocomplete="off"
+      spellcheck="false" aria-describedby="cc-count" data-cc-filter>
+    <p class="cc__count" id="cc-count" aria-live="polite" data-cc-count></p>
+  </div>
+  <p class="cc__sub">Most common{% if pk.share %}<span class="muted"> · {{ pk.common|length }} complaints that
+    {{ (pk.share * 100)|round|int }}% of the {{ pk.patients|thousands }} {{ "DDXPlus validation" if pk.counted_on == "validation" else "demo" }}
+    patients come with</span>{% endif %}</p>
+  <ul class="cc__common">
+    {% for it in pk.common %}<li data-cc-item data-find="{{ it.find }}"><input class="cc__radio" type="radio" name="complaint" id="cc-{{ it.code }}" value="{{ it.code }}"{% if it.code == pk.selected %} checked{% endif %}><label class="cc__opt" for="cc-{{ it.code }}" title="{{ it.question }}">{{ it.label }}</label></li>
+    {% endfor %}
+  </ul>
+  <details class="cc__more" data-cc-more{% if pk.open %} open{% endif %}>
+    <summary>All {{ pk.count }} complaints, by part of the body</summary>
+    <div class="cc__groups">
+      {% for g in pk.groups %}
+      <section class="cc__group" data-cc-group aria-labelledby="ccg-{{ g.key }}">
+        <h3 class="cc__group-title" id="ccg-{{ g.key }}">{{ g.title }}</h3>
+        <ul class="cc__list">
+          {% for it in g["items"] %}<li data-cc-item data-find="{{ it.find }}">
+            {%- if it.common %}<label class="cc__opt cc__opt--twin" for="cc-{{ it.code }}" title="{{ it.question }}" data-cc-twin>{{ it.label }}</label>
+            {%- else %}<input class="cc__radio" type="radio" name="complaint" id="cc-{{ it.code }}" value="{{ it.code }}"{% if it.code == pk.selected %} checked{% endif %}><label class="cc__opt" for="cc-{{ it.code }}" title="{{ it.question }}">{{ it.label }}</label>
+            {%- endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+    </div>
+  </details>
+</fieldset>
+{%- endmacro %}

@@ -10,7 +10,9 @@ What it does
   3. samples PER_PATHOLOGY test patients per pathology (fixed seed) as the demo and quick-evaluation case base;
   4. counts, on the whole validation split, how often each feature occurs with each pathology. A feature is a
      yes/no evidence (E_91) or one answer of a categorical / multi-choice evidence (E_55=V_29). These counts
-     calibrate the certainty factors of the knowledge-base rules (see src/ddxes/kb.py);
+     calibrate the certainty factors of the knowledge-base rules (see src/ddxes/kb.py). It also counts how many
+     patients come with each chief complaint (INITIAL_EVIDENCE), which orders the complaints the web interface
+     offers first (src/ddxes/web/complaints.py);
   5. checks the result and writes data/processed/*.json and validation_report.md.
 
 The test split is never used to build anything: it is only sampled for demo cases and read by the evaluation.
@@ -219,6 +221,9 @@ def main():
     stats_path = [{"pathology": d, "patients": n} for d, n in sorted(n_d.items())]
     stats_feat = [{"pathology": d, "feature": f, "count": c} for (d, f), c in sorted(n_fd.items())]
     stats_ev = [{"pathology": d, "evidence": e, "count": c} for (d, e), c in sorted(n_ed.items())]
+    # How many validation patients come with each chief complaint, most frequent first (ties by code)
+    chief = collections.Counter(r["INITIAL_EVIDENCE"] for r in val)
+    chief_complaints = [{"evidence": e, "patients": n} for e, n in sorted(chief.items(), key=lambda x: (-x[1], x[0]))]
 
     dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")  # noqa: E731
     dump("pathologies.json", pathologies)
@@ -230,6 +235,7 @@ def main():
     dump("stats_pathology.json", stats_path)
     dump("stats_feature.json", stats_feat)
     dump("stats_evidence.json", stats_ev)
+    dump("chief_complaints.json", chief_complaints)
     dump("summary.json", {"test_patients": len(test), "validation_patients": len(val), "sample": len(sample),
                           "kb_links": len(kb_links), "values": len(values), "feature_pairs": len(stats_feat)})
     lines = ["# Data preparation report", "",

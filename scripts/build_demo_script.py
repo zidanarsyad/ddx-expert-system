@@ -109,6 +109,15 @@ def selected(page, select_id):
     return (m.group(1), html.unescape(m.group(2))) if m else (None, None)
 
 
+def complaint_label(page, code):
+    """The label of a complaint in the main-complaint picker, as the sentence of the page says it ('Shortness of
+    breath ...' -> 'shortness of breath ...')."""
+    m = re.search(rf'<label class="cc__opt" for="cc-{code}"[^>]*>([^<]*)</label>', page)
+    need(m, f"complaint {code} in the main-complaint picker")
+    label = html.unescape(m.group(1))
+    return label[:1].lower() + label[1:] if len(label) > 1 and label[1].islower() else label
+
+
 def consult(app, cookies, plan):
     """Answer the consultation with `plan` (yes, no or an option label) and return what each question showed."""
     page = get(app, "/consult", cookies)
@@ -129,8 +138,10 @@ def consult(app, cookies, plan):
             need(number, f"question {q['n']} has no option {want!r}")
             value, q["answer"], q["key"], q["option_number"] = options[number - 1][0], want, None, number
         q["value"] = value
-        status = call(app, "POST", "/consult/answer", form={"evidence": q["evidence"], "value": value}, cookies=cookies)[0]
+        status, head, _ = call(app, "POST", "/consult/answer", form={"evidence": q["evidence"], "value": value},
+                               cookies=cookies)
         need(status == 303, f"the answer to question {q['n']} was refused")
+        cookies.update(session(head))       # the consultation lives in the cookie: each answer sends a new one
         page = get(app, "/consult", cookies)
         q["triage"], q["change"] = find(page, "tag__level"), find(page, "tag__change")
         asked.append(q)
@@ -152,7 +163,7 @@ def conclusion(app, cookies, page):
 
 def questionnaire(app):
     page = get(app, "/consult")
-    complaint = re.search(r'<option value="E_66"[^>]*>([^<]*)</option>', page)
+    complaint = complaint_label(page, "E_66")
     status, headers, _ = call(app, "POST", "/consult/start", form={"age": "39", "sex": "M", "complaint": "E_66"})
     need(status == 303, "the consultation did not start")
     cookies = session(headers)
@@ -169,7 +180,7 @@ def questionnaire(app):
     emergency = next((q for q in asked if q["triage"] == "Emergency"), None)
     need(emergency and emergency["change"], "the triage never turns Emergency")
     need(any(q["rule_out"] for q in asked), "no rule-out question")
-    return dict(complaint=html.unescape(complaint.group(1)), start=start, asked=asked, end=conclusion(app, cookies, end),
+    return dict(complaint=complaint, start=start, asked=asked, end=conclusion(app, cookies, end),
                 emergency_at=emergency["n"], emergency=emergency["triage"], cli=terminal_answers(asked))
 
 
@@ -215,15 +226,17 @@ def free_text(app):
         rows.setdefault(plain(quote).strip("“”"), []).append(f"{SHORT[token.split('=')[0]]}: {plain(answer)}")
     age = re.search(r'id="age"[^>]*value="([^"]*)"', page).group(1)
     sex = re.search(r'name="sex" value="(\w)" checked', page).group(1)
-    complaint = re.search(r'<option value="([^"]+)" selected>([^<]*)', page)
-    form = dict(age=age, sex=sex, complaint=complaint.group(1), finding=tokens, description=cs.INTAKE_TEXT)
+    chosen = re.search(r'name="complaint" id="cc-([^"]+)" value="[^"]+" checked', page)
+    need(chosen, "the main complaint read from the description")
+    complaint = chosen.group(1)
+    form = dict(age=age, sex=sex, complaint=complaint, finding=tokens, description=cs.INTAKE_TEXT)
     status, headers, _ = call(app, "POST", "/consult/start", form=form)
     need(status == 303, "the consultation did not start from the reading")
     cookies = session(headers)
     _, asked, end = consult(app, cookies, ["no", "no"])
     need(all(q["rule_out"] for q in asked), "questions other than rule-out ones after the reading")
     return dict(text=cs.INTAKE_TEXT, provider=rec["provider"].title(), model=rec["model"], seconds=rec["seconds"],
-                age=age, sex={"M": "man", "F": "woman"}[sex], complaint=html.unescape(complaint.group(2)),
+                age=age, sex={"M": "man", "F": "woman"}[sex], complaint=complaint_label(page, complaint),
                 n_readings=len(tokens), rows=[dict(quote=q, text="; ".join(t)) for q, t in rows.items()],
                 asked=asked, end=conclusion(app, cookies, end))
 

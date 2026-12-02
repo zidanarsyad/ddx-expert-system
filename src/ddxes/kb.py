@@ -305,20 +305,7 @@ class KnowledgeBase:
 
     def short_citation(self, key: str) -> str:
         """'Wells PS, Anderson DR, Rodger M, et al. (2000). ...' -> 'Wells et al. 2000'"""
-        authors, _, rest = self.citation(key).partition(" (")
-        year = rest[:4]
-        for org, abbr in self.ORGANISATIONS.items():
-            if authors.startswith(org):
-                return f"{abbr} {year}"
-        names = [a.strip() for a in authors.split(",") if a.strip()]
-
-        def surname(name):   # 'Fansi Tchango A' -> 'Fansi Tchango', 'van Harten PN' -> 'van Harten'
-            tokens = name.split()
-            return " ".join(tokens[:-1]) if len(tokens) > 1 and tokens[-1].isupper() and len(tokens[-1]) <= 4 else tokens[0]
-        surnames = [surname(n) for n in names if n != "et al."]
-        if "et al." in names or len(surnames) > 2:
-            return f"{surnames[0]} et al. {year}"
-        return f"{' & '.join(surnames)} {year}"
+        return short_citation(self.citation(key))
 
     def source_link(self, key: str) -> str | None:
         s = self.knowledge.sources.get(key, {})
@@ -336,3 +323,24 @@ class KnowledgeBase:
 
     def rule_text(self, r: rb.Rule) -> str:
         return self.renderer.rule(r)
+
+
+def short_citation(citation: str) -> str:
+    """A reference as author and year: 'Wells PS, Anderson DR, Rodger M, et al. (2000). ...' -> 'Wells et al. 2000'.
+    The Graph page names a source this way too, from its dct:bibliographicCitation."""
+    authors, _, rest = citation.partition(" (")
+    year = rest[:4]
+    for org, abbr in KnowledgeBase.ORGANISATIONS.items():
+        if authors.startswith(org):
+            return f"{abbr} {year}"
+    names = [a.strip() for a in authors.split(",") if a.strip()]
+
+    def surname(name):   # 'Fansi Tchango A' -> 'Fansi Tchango', 'van Harten PN' -> 'van Harten'
+        tokens = name.split()
+        return " ".join(tokens[:-1]) if len(tokens) > 1 and tokens[-1].isupper() and len(tokens[-1]) <= 4 else tokens[0]
+    surnames = [surname(n) for n in names if n != "et al."]
+    if not surnames:
+        return citation
+    if "et al." in names or len(surnames) > 2:
+        return f"{surnames[0]} et al. {year}"
+    return f"{' & '.join(surnames)} {year}"

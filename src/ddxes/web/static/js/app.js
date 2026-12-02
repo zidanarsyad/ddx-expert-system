@@ -2,7 +2,8 @@
 //  - swaps one region in place for links and GET forms marked data-swap="#id" (tabs, pickers, filters),
 //  - submits selects and checkboxes marked data-autosubmit, and search boxes after a pause in typing,
 //  - answers consultation questions from the keyboard (Y, N, 0-9),
-//  - keeps "A"/"An" right in the case-presentation sentence, and fills the SPARQL editor from the examples.
+//  - keeps "A"/"An" right in the case-presentation sentence, filters the main complaints and writes the one chosen
+//    into that sentence, and fills the SPARQL editor from the examples.
 (() => {
   "use strict";
 
@@ -101,19 +102,80 @@
     });
   });
 
-  // A select inside a sentence is as wide as its chosen option, not its longest one.
-  document.querySelectorAll("select.inline").forEach((sel) => {
-    const probe = document.createElement("span");
-    probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:-9999px";
-    sel.after(probe);
-    const fit = () => {
-      probe.style.font = getComputedStyle(sel).font;
-      probe.textContent = sel.options[sel.selectedIndex]?.text || "";
-      sel.style.width = Math.ceil(probe.getBoundingClientRect().width + parseFloat(getComputedStyle(sel).fontSize) * 1.25) + "px";
+  // The main-complaint picker (_complaints.html): one radio button per complaint, the common ones on top and every one
+  // under its part of the body, where a common one is a second label of its button. Here:
+  //  - the complaint chosen is written into the sentence above ("Main complaint: cough."),
+  //  - the second labels follow their button (.is-on), and a click on one checks the button without moving the focus
+  //    (and the page) up to it,
+  //  - a filter box keeps the complaints whose label, DDXPlus question or everyday words (data-find, folded to lower
+  //    case without accents) contain every word typed, opens the list while it filters, and Enter picks the only one.
+  const fold = (s) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  const lowerFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+  document.querySelectorAll("[data-cc]").forEach((box) => {
+    const form = box.closest("form");
+    const echo = form && form.querySelector("[data-cc-echo]");
+    const echoText = echo && echo.querySelector("[data-cc-echo-text]");
+    const more = box.querySelector("[data-cc-more]");
+    const input = box.querySelector("[data-cc-filter]");
+    const count = box.querySelector("[data-cc-count]");
+    const items = [...box.querySelectorAll("[data-cc-item]")];
+    const groups = [...box.querySelectorAll("[data-cc-group]")];
+    const twins = [...box.querySelectorAll("[data-cc-twin]")];
+    let openBefore = more ? more.open : false;
+
+    const chosen = () => box.querySelector("input[name='complaint']:checked");
+    const sync = () => {
+      const r = chosen();
+      twins.forEach((t) => t.classList.toggle("is-on", !!r && t.htmlFor === r.id));
+      if (echo && r) {
+        const label = box.querySelector(`label[for="${CSS.escape(r.id)}"]`);
+        echoText.textContent = lowerFirst(label.textContent.trim());
+        echo.hidden = false;
+      }
     };
-    sel.addEventListener("change", fit);
-    if (document.fonts) document.fonts.ready.then(fit);
-    fit();
+    const pick = (radio) => {
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    box.addEventListener("click", (e) => {
+      const twin = e.target.closest("[data-cc-twin]");
+      if (!twin) return;
+      e.preventDefault();
+      const radio = document.getElementById(twin.htmlFor);
+      if (radio) pick(radio);
+    });
+    box.addEventListener("change", (e) => { if (e.target.name === "complaint") sync(); });
+
+    if (input) {
+      input.closest("[data-cc-find]").hidden = false;
+      const commonBlock = [box.querySelector(".cc__sub"), box.querySelector(".cc__common")];
+      const filter = () => {
+        const words = fold(input.value).split(/\s+/).filter(Boolean);
+        // while filtering, a common complaint shows once, as its button: its second label in the groups is hidden
+        items.forEach((it) => {
+          it.hidden = !words.every((w) => it.dataset.find.includes(w)) || (words.length > 0 && !!it.querySelector("[data-cc-twin]"));
+        });
+        groups.forEach((g) => { g.hidden = !g.querySelector("[data-cc-item]:not([hidden])"); });
+        const commonShown = !!box.querySelector(".cc__common [data-cc-item]:not([hidden])");
+        commonBlock.forEach((el) => { if (el) el.hidden = !commonShown; });
+        if (more) more.open = words.length ? groups.some((g) => !g.hidden) : openBefore;
+        const ids = items.filter((it) => !it.hidden).map((it) => it.querySelector("label").htmlFor);
+        count.textContent = !words.length ? "" : ids.length === 0
+          ? "No complaint has that word. Try another, or describe the patient in your own words below."
+          : `${ids.length} complaint${ids.length === 1 ? ": press Enter to choose it" : "s"}`;
+        return ids;
+      };
+      input.addEventListener("input", filter);
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();                                  // Enter here never submits the form
+        const ids = filter();
+        if (ids.length === 1) pick(document.getElementById(ids[0]));
+      });
+      if (more) more.addEventListener("toggle", () => { if (!input.value.trim()) openBefore = more.open; });
+    }
+    sync();
   });
 
   // SPARQL: examples fill the editor; Ctrl+Enter runs the query.

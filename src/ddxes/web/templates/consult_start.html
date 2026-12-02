@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_complaints.html" import complaint_picker %}
 {% block title %}Consultation | DDX-ES{% endblock %}
 {% block content %}
 <div class="start">
@@ -11,12 +12,9 @@
       <span class="seg" role="radiogroup" aria-label="Sex">
         <input type="radio" id="sex-f" name="sex" value="F"{% if sex == "F" %} checked{% endif %}><label for="sex-f">woman</label>
         <input type="radio" id="sex-m" name="sex" value="M"{% if sex == "M" %} checked{% endif %}><label for="sex-m">man</label>
-      </span>.
-      <label for="complaint">Main complaint:</label>
-      <select class="inline inline--select" id="complaint" name="complaint">
-        {% for e in complaints %}<option value="{{ e.code }}"{% if e.code == default %} selected{% endif %}>{{ e.label|complaint|phrase }}</option>{% endfor %}
-      </select>.
+      </span>.<span class="cc-echo" data-cc-echo hidden> Main complaint: <b data-cc-echo-text>{{ picker.selected_label }}</b>.</span>
     </p>
+    {{ complaint_picker(picker) }}
     <button class="btn btn--primary btn--lg" type="submit">Start consultation</button>
   </form>
 

@@ -127,7 +127,7 @@ def main():
                 page.goto(url + "/consult")
                 settle(page)
                 page.fill("#age", "63")
-                page.select_option("#complaint", "E_66")
+                page.click('.cc__common label[for="cc-E_66"]')   # the main-complaint picker: a common complaint
                 page.get_by_role("button", name="Start consultation").click()
                 settle(page)
                 answer_questions(page, ["yes", "yes", "no"])

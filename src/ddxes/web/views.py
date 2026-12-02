@@ -143,6 +143,68 @@ _COMPLAINT_AS = {   # labels that are questions in disguise, rewritten as compla
 }
 
 
+_COMPLAINT_PLAIN = {   # what is left of a question once its lead is cut, said as a complaint of the patient (third person)
+    "Abdomen is bloated or distended": "Bloated or distended abdomen",
+    "Able to pass stools or gas since your symptoms increased": "Still passing stools or gas since the symptoms increased",
+    "Annoying muscle spasms in your face, neck or any other part of your body": "Muscle spasms in the face, neck or elsewhere",
+    "Are the symptoms or pain increased with coughing, with an effort like lifting a weight or from forcing a bowel "
+    "movement": "Pain or symptoms worse on coughing, lifting or straining",
+    "Bouts of choking or shortness of breath that wake you up at night": "Bouts of choking or breathlessness at night",
+    "Burning sensation that starts in your stomach then goes up into your throat, and can be associated with a bitter "
+    "taste in your mouth": "Burning from the stomach up into the throat",
+    "Cheeks suddenly turn red": "Sudden redness of the cheeks",
+    "Choking or suffocating": "Feeling of choking or suffocating",
+    "Cough that produces colored or more abundant sputum than usual": "Cough with coloured or more sputum than usual",
+    "Detached from your own body or your surroundings": "Feeling detached from the body or the surroundings",
+    "Difficulty articulating words/speaking": "Difficulty speaking or articulating words",
+    "Difficulty swallowing, or have a feeling of discomfort/blockage when swallowing": "Difficulty or discomfort swallowing",
+    "Diffuse redness in one or both eyes": "Redness of one or both eyes",
+    "Dying or were you afraid that you were about do die": "Feeling of dying, or fear of dying",
+    "Felt confused or disorientated lately": "Confusion or disorientation",
+    "Felt like you were suffocating for a very short time associated with inability to breathe or speak":
+        "Brief suffocation, unable to breathe or speak",
+    "Find that your symptoms have worsened over the last 2 weeks and that progressively less effort is required to "
+    "cause the symptoms": "Symptoms worse over 2 weeks, with less and less effort",
+    "Gained weight recently": "Recent weight gain",
+    "Hard time opening/raising one or both eyelids": "Difficulty opening or raising the eyelids",
+    "In contact with or ate something that you have an allergy to": "Contact with, or eating, a known allergen",
+    "Lesions, redness or problems on your skin": "Skin lesions, redness or other skin problems",
+    "Light red blood or blood clots in your stool": "Red blood or clots in the stool",
+    "More irritable or has your mood been very unstable recently": "Irritability or an unstable mood",
+    "Muscle spasms or soreness in your neck are keeping you from turning your head to one side":
+        "Neck spasms that stop the head turning",
+    "New fatigue, generalized and vague discomfort, diffuse muscle aches or a change in your general well-being":
+        "New fatigue, malaise or widespread aches",
+    "Nose or the back of your throat itchy": "Itchy nose or back of the throat",
+    "Numbness, loss of sensation or tingling in the feet": "Numbness or tingling in the feet",
+    "Numbness, loss of sensation or tingling, in both arms and legs and around your mouth":
+        "Numbness or tingling in the arms, legs and around the mouth",
+    "Numbness, loss of sensitivity or tingling anywhere on your body": "Numbness or tingling anywhere on the body",
+    "Pain or weakness in your jaw": "Pain or weakness in the jaw",
+    "Pain that improves when you lean forward": "Pain that eases on leaning forward",
+    "Pain that is increased with movement": "Pain worse on movement",
+    "Perception of seeing two images of a single object seen overlapping or adjacent to each other": "Double vision",
+    "Severe itching in one or both eyes": "Severely itchy eyes",
+    "Skin much paler than usual": "Much paler skin than usual",
+    "Stools that were black": "Black stools",
+    "Symptoms more prominent at night": "Symptoms worse at night",
+    "Symptoms of muscle weakness increase with fatigue and/or stress": "Muscle weakness worse with fatigue or stress",
+    "Symptoms that get worse after eating": "Symptoms worse after eating",
+    "Trouble keeping your tongue in your mouth": "Trouble keeping the tongue in the mouth",
+    "Unable to control the direction of your eyes": "Unable to control where the eyes look",
+    "Unintentionally losing weight or have you lost your appetite": "Unintended weight loss or loss of appetite",
+    "Very abundant or very long menstruation periods": "Very heavy or very long periods",
+    "Vomited several times or have you made several efforts to vomit": "Repeated vomiting or retching",
+    "Weakness in your facial muscles and/or eyes": "Weakness of the face or eye muscles",
+    "Weakness or paralysis on one side of the face, which may still be present or completely resolved":
+        "Weakness or paralysis on one side of the face",
+    "Weakness/paralysis in one or more of your limbs or in your face": "Weakness or paralysis of a limb or the face",
+    "Wheeze while inhaling or is your breathing noisy after coughing spells":
+        "Wheeze on breathing in, or noisy breathing after coughing fits",
+    "You produce more saliva than usual": "More saliva than usual",
+}
+
+
 def complaint(label: str) -> str:
     """A DDXPlus symptom label as a chief complaint: 'Fever (either felt or measured ...)' -> 'Fever'."""
     if label in _COMPLAINT_AS:
@@ -151,7 +213,8 @@ def complaint(label: str) -> str:
     for cut in _COMPLAINT_CUTS:
         s = s.replace(cut, "")
     s = _COMPLAINT_LEADS.sub("", s).strip(" ,")
-    return s[:1].upper() + s[1:]
+    s = s[:1].upper() + s[1:]
+    return _COMPLAINT_PLAIN.get(s, s)
 
 
 def vignette(age, sex, complaint_label: str | None) -> str:

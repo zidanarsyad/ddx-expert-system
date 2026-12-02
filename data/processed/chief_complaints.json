@@ -1,0 +1,386 @@
+[
+ {
+  "evidence": "E_53",
+  "patients": 25216
+ },
+ {
+  "evidence": "E_66",
+  "patients": 10926
+ },
+ {
+  "evidence": "E_201",
+  "patients": 9588
+ },
+ {
+  "evidence": "E_181",
+  "patients": 6364
+ },
+ {
+  "evidence": "E_91",
+  "patients": 5634
+ },
+ {
+  "evidence": "E_129",
+  "patients": 3535
+ },
+ {
+  "evidence": "E_45",
+  "patients": 3144
+ },
+ {
+  "evidence": "E_151",
+  "patients": 3078
+ },
+ {
+  "evidence": "E_50",
+  "patients": 2752
+ },
+ {
+  "evidence": "E_77",
+  "patients": 2640
+ },
+ {
+  "evidence": "E_89",
+  "patients": 2464
+ },
+ {
+  "evidence": "E_155",
+  "patients": 2343
+ },
+ {
+  "evidence": "E_148",
+  "patients": 2339
+ },
+ {
+  "evidence": "E_218",
+  "patients": 2255
+ },
+ {
+  "evidence": "E_214",
+  "patients": 2161
+ },
+ {
+  "evidence": "E_82",
+  "patients": 2033
+ },
+ {
+  "evidence": "E_97",
+  "patients": 2030
+ },
+ {
+  "evidence": "E_220",
+  "patients": 1861
+ },
+ {
+  "evidence": "E_76",
+  "patients": 1679
+ },
+ {
+  "evidence": "E_144",
+  "patients": 1654
+ },
+ {
+  "evidence": "E_217",
+  "patients": 1651
+ },
+ {
+  "evidence": "E_88",
+  "patients": 1345
+ },
+ {
+  "evidence": "E_212",
+  "patients": 1319
+ },
+ {
+  "evidence": "E_194",
+  "patients": 1295
+ },
+ {
+  "evidence": "E_161",
+  "patients": 1231
+ },
+ {
+  "evidence": "E_51",
+  "patients": 1211
+ },
+ {
+  "evidence": "E_162",
+  "patients": 1197
+ },
+ {
+  "evidence": "E_9",
+  "patients": 1041
+ },
+ {
+  "evidence": "E_103",
+  "patients": 917
+ },
+ {
+  "evidence": "E_140",
+  "patients": 870
+ },
+ {
+  "evidence": "E_182",
+  "patients": 831
+ },
+ {
+  "evidence": "E_175",
+  "patients": 828
+ },
+ {
+  "evidence": "E_159",
+  "patients": 798
+ },
+ {
+  "evidence": "E_96",
+  "patients": 751
+ },
+ {
+  "evidence": "E_157",
+  "patients": 719
+ },
+ {
+  "evidence": "E_127",
+  "patients": 699
+ },
+ {
+  "evidence": "E_203",
+  "patients": 680
+ },
+ {
+  "evidence": "E_172",
+  "patients": 660
+ },
+ {
+  "evidence": "E_154",
+  "patients": 646
+ },
+ {
+  "evidence": "E_179",
+  "patients": 632
+ },
+ {
+  "evidence": "E_84",
+  "patients": 620
+ },
+ {
+  "evidence": "E_210",
+  "patients": 610
+ },
+ {
+  "evidence": "E_215",
+  "patients": 588
+ },
+ {
+  "evidence": "E_164",
+  "patients": 587
+ },
+ {
+  "evidence": "E_219",
+  "patients": 584
+ },
+ {
+  "evidence": "E_173",
+  "patients": 573
+ },
+ {
+  "evidence": "E_169",
+  "patients": 567
+ },
+ {
+  "evidence": "E_177",
+  "patients": 551
+ },
+ {
+  "evidence": "E_114",
+  "patients": 550
+ },
+ {
+  "evidence": "E_65",
+  "patients": 525
+ },
+ {
+  "evidence": "E_14",
+  "patients": 517
+ },
+ {
+  "evidence": "E_94",
+  "patients": 504
+ },
+ {
+  "evidence": "E_170",
+  "patients": 497
+ },
+ {
+  "evidence": "E_176",
+  "patients": 466
+ },
+ {
+  "evidence": "E_92",
+  "patients": 459
+ },
+ {
+  "evidence": "E_168",
+  "patients": 452
+ },
+ {
+  "evidence": "E_211",
+  "patients": 431
+ },
+ {
+  "evidence": "E_193",
+  "patients": 425
+ },
+ {
+  "evidence": "E_192",
+  "patients": 424
+ },
+ {
+  "evidence": "E_205",
+  "patients": 415
+ },
+ {
+  "evidence": "E_128",
+  "patients": 412
+ },
+ {
+  "evidence": "E_43",
+  "patients": 409
+ },
+ {
+  "evidence": "E_30",
+  "patients": 407
+ },
+ {
+  "evidence": "E_74",
+  "patients": 399
+ },
+ {
+  "evidence": "E_180",
+  "patients": 385
+ },
+ {
+  "evidence": "E_13",
+  "patients": 374
+ },
+ {
+  "evidence": "E_188",
+  "patients": 370
+ },
+ {
+  "evidence": "E_42",
+  "patients": 366
+ },
+ {
+  "evidence": "E_221",
+  "patients": 362
+ },
+ {
+  "evidence": "E_111",
+  "patients": 331
+ },
+ {
+  "evidence": "E_163",
+  "patients": 329
+ },
+ {
+  "evidence": "E_93",
+  "patients": 320
+ },
+ {
+  "evidence": "E_171",
+  "patients": 308
+ },
+ {
+  "evidence": "E_83",
+  "patients": 301
+ },
+ {
+  "evidence": "E_150",
+  "patients": 298
+ },
+ {
+  "evidence": "E_190",
+  "patients": 293
+ },
+ {
+  "evidence": "E_156",
+  "patients": 283
+ },
+ {
+  "evidence": "E_166",
+  "patients": 280
+ },
+ {
+  "evidence": "E_67",
+  "patients": 280
+ },
+ {
+  "evidence": "E_206",
+  "patients": 269
+ },
+ {
+  "evidence": "E_52",
+  "patients": 267
+ },
+ {
+  "evidence": "E_63",
+  "patients": 252
+ },
+ {
+  "evidence": "E_38",
+  "patients": 248
+ },
+ {
+  "evidence": "E_145",
+  "patients": 241
+ },
+ {
+  "evidence": "E_33",
+  "patients": 230
+ },
+ {
+  "evidence": "E_75",
+  "patients": 228
+ },
+ {
+  "evidence": "E_64",
+  "patients": 187
+ },
+ {
+  "evidence": "E_90",
+  "patients": 187
+ },
+ {
+  "evidence": "E_216",
+  "patients": 166
+ },
+ {
+  "evidence": "E_112",
+  "patients": 124
+ },
+ {
+  "evidence": "E_174",
+  "patients": 118
+ },
+ {
+  "evidence": "E_202",
+  "patients": 42
+ },
+ {
+  "evidence": "E_178",
+  "patients": 9
+ },
+ {
+  "evidence": "E_39",
+  "patients": 9
+ },
+ {
+  "evidence": "E_23",
+  "patients": 1
+ },
+ {
+  "evidence": "E_32",
+  "patients": 1
+ }
+]

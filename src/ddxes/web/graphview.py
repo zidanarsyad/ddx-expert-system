@@ -35,7 +35,9 @@ from collections import defaultdict
 from rdflib import BNode, Literal, URIRef
 from rdflib.namespace import OWL, RDF, RDFS, XSD
 
+from ..kb import short_citation
 from ..paths import DCT, DDX, PROV
+from .views import complaint
 
 PREFIXES = sorted([("", str(DDX)), ("prov", str(PROV)), ("dct", str(DCT)), ("rdfs", str(RDFS)), ("rdf", str(RDF)),
                    ("owl", str(OWL)), ("xsd", str(XSD))], key=lambda x: -len(x[1]))
@@ -130,6 +132,9 @@ def label(g, node) -> str:
                 return str(o)
     if labels:
         return str(labels[0])
+    cite = next((o for o in g.objects(node, DCT.bibliographicCitation) if isinstance(o, Literal)), None)
+    if cite is not None:                               # a source: 'Konstantinides et al. 2020', not Src_konstantinides2020
+        return short_citation(str(cite))
     if isinstance(node, BNode):
         types = sorted(curie(t) for t in g.objects(node, RDF.type) if isinstance(t, URIRef))
         return _words(types[0].split(":", 1)[1]) if types else "Blank node"
@@ -430,15 +435,23 @@ _RANK = {"pathology": 0, "evidence": 1, "rule": 2, "concept": 3, "source": 4, "c
 
 
 def _entries(g) -> list:
+    """What a search compares: the labels, codes and citation keys of the named resources, the name each is shown
+    under (a source's author and year), and for a question the plain complaint the Consultation page calls it
+    ('Black stools' for 'Stools that were black (like coal)')."""
     key = (id(g), len(g) if hasattr(g, "__len__") else 0)
     if key not in _INDEX:
         found = {}
-        for p in (RDFS.label, DDX.code):
+        for p in (RDFS.label, DDX.code, DDX.citationKey):
             for s, _p, o in g.triples((None, p, None)):
                 if isinstance(s, URIRef) and isinstance(o, Literal):
                     found.setdefault(s, set()).add(str(o).lower())
+        entries = []
+        for s, texts in found.items():
+            lab, k = label(g, s), kind(g, s)
+            plain = {complaint(lab).lower()} if k == "evidence" else set()
+            entries.append((s, texts | {lab.lower()} | plain, lab, k))
         _INDEX.clear()
-        _INDEX[key] = [(s, texts, label(g, s), kind(g, s)) for s, texts in found.items()]
+        _INDEX[key] = entries
     return _INDEX[key]
 
 
@@ -461,10 +474,86 @@ def search(g, query: str, limit: int = 20, extra=None) -> list[dict]:
             hits.append((score, _RANK.get(k, 6), lab.lower(), s, lab, k))
     hits.sort(key=lambda h: h[:3])
     seen, out = set(), []
-    for _sc, _r, _l, s, lab, k in hits:
+    for sc, _r, _l, s, lab, k in hits:
         if s not in seen:
             seen.add(s)
-            out.append({"id": curie(s), "label": lab, "kind": k, "kind_label": KIND_LABELS[k]})
+            out.append({"id": curie(s), "label": lab, "kind": k, "kind_label": KIND_LABELS[k], "exact": sc == 0})
         if len(out) >= limit:
             break
     return out
+
+
+def only_exact(results: list[dict]) -> dict | None:
+    """The one result whose name or code is the query itself, if exactly one is: the page then centres on it at once
+    (the visitor picked a name the search box suggested) and still lists the other matches."""
+    exact = [r for r in results if r["exact"]]
+    return exact[0] if len(exact) == 1 else None
+
+
+# ------------------------------------------------------------------------------------------------ starting points
+# For a visitor who does not know what to search for, the page opens with starting points (start_points()): questions
+# the graph answers, each leading to the resource that answers it; the 49 pathologies by ICD-10 chapter, under a plain
+# name of the chapter; the common complaints of the Consultation page; and what each colour of node is. The search box
+# suggests the names of the pathologies, the complaints, the scores and the triage levels (names()).
+
+TOURS = (   # question, the focus that answers it (or a case), what the drawing then shows
+    ("Which diseases can cause a cough?", ":E_201", None,
+     "A question of the DDXPlus questionnaire, the diseases it is a symptom of, the rules that read it and its "
+     "statistics."),
+    ("What does DDX-ES know about pulmonary embolism?", ":PulmonaryEmbolism", None,
+     "A disease with its symptoms, its risk factors, its ICD-10 chapter and the rules that conclude it."),
+    ("Which rules can make a case an emergency?", ":Emergency", None,
+     "The triage level Emergency and the red-flag rules that conclude it."),
+    ("Where does a rule come from?", ":Rule_D-PE-1", None,
+     "One rule: its premise and conclusion as linked parts, its certainty factor and the publication it comes from."),
+    ("How is the Wells score for pulmonary embolism counted?", ":Score_WellsPE", None,
+     "A clinical score, the answers it adds up and the rules that read it."),
+    ("How did DDX-ES reach the diagnosis of a patient?", None, "T002456",
+     "One recorded patient: the answers, the rule firings and what they concluded, written as PROV-O."),
+    ("How is the ontology organised?", ":Pathology", None,
+     "A class of the ontology: its superclasses, its subclasses and the diseases that are its instances."),
+)
+
+CHAPTERS = {   # ICD-10 chapter -> the plain name the starting points give it
+    "I": "Infections", "II": "Cancers", "III": "Blood and immune system", "V": "Mental health",
+    "VI": "Nervous system", "VIII": "Ear", "IX": "Heart and blood vessels", "X": "Lungs and airways",
+    "XI": "Digestive system", "XIII": "Muscles and connective tissue", "XVIII": "Signs and symptoms",
+    "XIX": "Injury, poisoning and allergy",
+}
+
+KIND_NOTES = {   # what each kind of node is, for the key of the starting points
+    "pathology": "a disease that DDX-ES can conclude, with its ICD-10 chapter.",
+    "evidence": "a question of the DDXPlus questionnaire, or one of its answers.",
+    "rule": "an IF–THEN rule with its certainty factor; its premise and its conclusion are drawn as its parts.",
+    "concept": "what rules conclude on the way: a clinical concept, a score, a recommendation.",
+    "source": "the publication a rule comes from.",
+    "statistic": "how often a finding goes with a disease in DDXPlus; it calibrates the certainty factors.",
+    "case": "a patient, the answers, the rule firings and what they concluded (PROV-O).",
+    "other": "a class or a property of the ontology, a triage level.",
+    "structure": "a part of a rule with no name of its own (a blank node).",
+}
+
+
+def start_points(kb, common: list[dict]) -> dict:
+    """The starting points of the Graph page: the TOURS, the pathologies by ICD-10 chapter (most pathologies first),
+    the common complaints (from complaints.picker()) and the key to the kinds of node."""
+    by_chapter: dict = defaultdict(list)
+    for d, p in kb.pathologies.items():
+        by_chapter[p.chapter].append({"id": ":" + d, "name": p.name})
+    diseases = [{"chapter": c, "title": CHAPTERS.get(c, f"ICD-10 {c}"),
+                 "items": sorted(by_chapter[c], key=lambda x: x["name"].lower())}
+                for c in sorted(by_chapter, key=lambda c: (-len(by_chapter[c]), c))]
+    tours = [{"question": q, "node": node, "case": case, "what": what} for q, node, case, what in TOURS]
+    complaints = [{"id": ":" + c["code"], "label": c["label"]} for c in common]
+    return {"tours": tours, "diseases": diseases, "n_diseases": len(kb.pathologies), "complaints": complaints,
+            "kinds": KIND_NOTES}
+
+
+def names(g, kb) -> list[str]:
+    """The names the search box suggests: the pathologies, the complaints (under the plain names of the Consultation
+    page, which the search knows as well), the clinical scores and the triage levels."""
+    found = {label(g, DDX[d]) for d in kb.pathologies}
+    found |= {complaint(e.label) for e in kb.evidences.values() if e.dtype == "B" and e.kind == "symptom"}
+    for cls in (DDX.ClinicalScore, DDX.TriageLevel):
+        found |= {label(g, s) for s in g.subjects(RDF.type, cls) if isinstance(s, URIRef)}
+    return sorted(found, key=str.lower)

@@ -25,9 +25,55 @@
     case from the patient through the rule firings to the rules and their sources.</p>
 </header>
 
+{# Starting points for a visitor who does not know what to look for (graphview.start_points()): open on arrival, folded
+   once one is taken. #}
+<details class="gstart"{% if start_open %} open{% endif %}>
+  <summary class="gstart__summary">Where to start</summary>
+  <div class="gstart__body">
+    <section class="gstart__disease" aria-labelledby="gstart-disease-title">
+      <h2 class="gstart__title" id="gstart-disease-title">Start from a disease</h2>
+      <form class="gstart__pick" method="get" action="/graph">
+        <label class="sr" for="gstart-disease">Disease, by body system</label>
+        <select id="gstart-disease" name="node" data-autosubmit>
+          <option value="" selected disabled>One of the {{ start.n_diseases }} diseases, by body system…</option>
+          {% for ch in start.diseases %}<optgroup label="{{ ch.title }} (ICD-10 {{ ch.chapter }})">
+            {% for d in ch["items"] %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+          </optgroup>{% endfor %}
+        </select>
+        {% if case %}<input type="hidden" name="case" value="{{ case }}">{% endif %}
+        <button class="btn btn--quiet" type="submit">Show</button>
+      </form>
+    </section>
+    <section class="gstart__complaint" aria-labelledby="gstart-complaint-title">
+      <h2 class="gstart__title" id="gstart-complaint-title">Start from a complaint</h2>
+      <ul class="gstart__chips">
+        {% for c in start.complaints %}<li><a href="/graph?node={{ c.id|urlencode }}{{ case_q }}">{{ c.label }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    <section class="gstart__tours" aria-labelledby="gstart-tours">
+      <h2 class="gstart__title" id="gstart-tours">Questions the graph answers</h2>
+      <ul class="gstart__list">
+        {% for t in start.tours %}<li>
+          <a href="{% if t.case %}/graph?case={{ t.case }}{% else %}/graph?node={{ t.node|urlencode }}{{ case_q }}{% endif %}">{{ t.question }}</a>
+          <span class="gstart__what">{{ t.what }}</span>
+        </li>{% endfor %}
+      </ul>
+    </section>
+    <section class="gstart__key" aria-labelledby="gstart-key">
+      <h2 class="gstart__title" id="gstart-key">How to read it</h2>
+      <ul class="gstart__list gstart__kinds">
+        {% for k in kind_order %}<li><span class="swatch swatch--{{ k }}" aria-hidden="true"></span><span><b>{{ kinds[k] }}</b>: {{ start.kinds[k] }}</span></li>{% endfor %}
+      </ul>
+      <p class="gstart__how">Click a node to read it in the panel; double-click it, or press Enter on it, to unfold its own
+        links. Drag to move the drawing; zoom with Ctrl and the mouse wheel or with + and −.</p>
+    </section>
+  </div>
+</details>
+
 <form class="graph-find" method="get" action="/graph" role="search">
   <label class="sr" for="graph-q">Find a resource by name or code</label>
-  <input id="graph-q" type="search" name="q" value="{{ query }}" placeholder="pulmonary embolism, E_45, D-PE-1, Wells" autocomplete="off">
+  <input id="graph-q" type="search" name="q" value="{{ query }}" list="graph-names" placeholder="Or find by name: pulmonary embolism, cough, D-PE-1, Wells" autocomplete="off">
+  <datalist id="graph-names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
   {% if case %}<input type="hidden" name="case" value="{{ case }}">{% endif %}
   <button class="btn btn--quiet" type="submit">Find</button>
   <p class="note graph-find__from">Show <a href="/graph"{% if not case %} aria-current="true"{% endif %}>the knowledge graph</a>,

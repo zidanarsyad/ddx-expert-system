@@ -87,8 +87,10 @@ The interface is a small Starlette application with server-rendered pages; it ne
 connection, since its fonts are bundled. Pages:
 
 * **Consultation**: describe the patient (age, sex, main complaint) and answer one question at a time, with the
-  keyboard if you like (Y, N, 0–9). Beside each question, *Why this question* names the hypothesis, the rule and the
-  source it serves. A triage tag, the red flags and the differential update after every answer, showing what
+  keyboard if you like (Y, N, 0–9). The main complaint is one click: the 12 complaints that 59% of DDXPlus patients
+  come with are buttons, all 96 are listed by part of the body, and a filter box also knows everyday words in
+  English and Bahasa Indonesia (*rash*, *dizzy*, *sesak*). Beside each question, *Why this question* names the
+  hypothesis, the rule and the source it serves. A triage tag, the red flags and the differential update after every answer, showing what
   changed. You can undo the last answer.
 * **Case analysis**: any of the 980 demo patients against its ground truth. It shows the triage with its reasons,
   the differential (probability, CF, weight of evidence, set covering), the recommended next steps, and six
@@ -101,10 +103,13 @@ connection, since its fonts are bundled. Pages:
 * **Knowledge base**: rules filtered by kind and fidelity, with their text, source and validation; pathologies;
   sources.
 * **Graph**: the knowledge graph drawn as nodes and links, one resource at a time with everything it is linked to,
-  like GraphDB's visual graph but on the deployed site as well. Search by name or code, click a node to read it,
-  double-click it to unfold its own links, and follow the run of a demo patient or of your consultation from the
-  patient through the rule firings to the rules and their sources. The same links are listed as tables below the
-  drawing.
+  like GraphDB's visual graph but on the deployed site as well. It opens on *Where to start*, for a reader who does
+  not know what to look for: seven questions the graph answers (*Which diseases can cause a cough?*, *Which rules can
+  make a case an emergency?*, *How did DDX-ES reach the diagnosis of a patient?*, ...), the 49 diseases by body
+  system, the common complaints and what each colour of node is. Or search by name or code (the box suggests names,
+  and an exact one opens at once), click a node to read it, double-click it to unfold its own links, and follow the
+  run of a demo patient or of your consultation from the patient through the rule firings to the rules and their
+  sources. The same links are listed as tables below the drawing.
 * **SPARQL**: an editor with the 12 example queries. It can add to the graph the demo patients, the run of one demo
   patient and your own consultation, which the server rebuilds from your browser's cookie, so a query opened from a
   consultation's SPARQL tab returns the same rows there.
@@ -126,7 +131,23 @@ most 12 neighbours, taken in turn from each of their types, and reports the rest
 that point to pulmonary embolism). The browser lays the nodes out with the force-directed method of Fruchterman and
 Reingold (1991): every pair repels with k²/d, every link attracts with d²/k, and the moves shrink as a temperature
 falls; starting positions come from a hash of each identifier, so the same graph is drawn the same way each time.
-Labels are placed by importance and hidden where they would overlap.
+Labels are placed by importance and hidden where they would overlap. The starting points are the same on every visit
+and folded away once one is taken; each question leads to the resource that answers it (the question *Cough*, the
+triage level *Emergency*, rule D-PE-1, the Wells score, demo patient T002456, the class *Pathology*). The diseases are
+grouped by their ICD-10 chapter under a plain name (*Lungs and airways*, chapter X). A source is named by author and
+year (*Wells et al. 2000*), and the search also finds the plain name the Consultation page gives a complaint
+(*Black stools* for *Stools that were black (like coal)*).
+
+How the main-complaint picker works (`src/ddxes/web/complaints.py`): DDXPlus opens every patient with one of 96
+yes/no symptoms (`INITIAL_EVIDENCE`). `scripts/prepare_data.py` counts how many of the 132,448 validation patients
+come with each (`data/processed/chief_complaints.json`); the 12 most frequent (pain, shortness of breath, cough, nasal
+congestion, fever, skin problems, ...) are buttons and account for 59% of them. All 96 are listed again in 11 groups
+by part of the body or kind of complaint (*Breathing and cough*, *Stomach and bowel*, *Timing and triggers*, ...),
+each most frequent first; a common complaint appears in its group as a second label of the same radio button, so the
+form still sends one value. The groups were assigned by hand and take no part in the reasoning; a test checks that
+they hold every complaint once. The labels are short complaints in the third person (*Black stools* rather than
+*Stools that were black (like coal)*), and the DDXPlus question shows on hover. Without JavaScript the picker is a
+plain set of radio buttons.
 
 A **Language model** button at the top of every page opens a sidebar where a user can enter an API key for the
 free-text intake (Groq, Google Gemini or OpenRouter, with an optional model). The key stays in that browser: it is kept
@@ -354,15 +375,16 @@ pip install pytest
 pytest
 ```
 
-145 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
+153 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
 the YAML ⇄ RDF round trip, the OWL 2 RL entailments the engine relies on, the engine on hand-made and DDXPlus
-cases, explanations, provenance, the consultation (including its independence of the hash seed), the web interface
-(including a consultation continued by a fresh process from its cookie, the language-model key sidebar, the disabled
-intake box and the advice after a used-up or refused key, writing a case into GraphDB, with the rows of its SPARQL
-tab under two hash seeds, the SPARQL update for the Workbench applied to an empty store, the SPARQL page with your
-own consultation, and the Graph page with a rule's structure, capped groups and the run of a case), and the
-free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
-of network access, keys and a running GraphDB.
+cases, explanations, provenance, the consultation (including its independence of the hash seed), the SPARQL query
+that derives the diagnosis (its question statuses, and its rows in rdflib for a demo patient and a consultation), the
+web interface (including a consultation continued by a fresh process from its cookie, the language-model key sidebar,
+the disabled intake box and the advice after a used-up or refused key, writing a case into GraphDB, with the rows of
+its SPARQL tab under two hash seeds, the SPARQL update for the Workbench applied to an empty store, the SPARQL page
+with your own consultation, the Graph page with a rule's structure, capped groups and the run of a case, the
+main-complaint picker, and the Graph page's starting points and search), and the free-text intake. A stand-in
+language model and a stubbed GraphDB keep the tests free of network access, keys and a running GraphDB.
 
 ## Live demo (about 5 minutes)
 

@@ -30,6 +30,7 @@ from starlette.templating import Jinja2Templates
 
 from .. import graphdb
 from ..consult import Consultation
+from . import complaints as CC
 from . import graphview as GV
 from . import views as V
 
@@ -362,7 +363,7 @@ async def consult(request: Request) -> Response:
     svc = await run_in_threadpool(V.Services.get)
     _token, state = await run_in_threadpool(_session, request)
     if state is None:
-        return render(request, "consult_start.html", "consult", complaints=svc.complaints, default=DEFAULT_COMPLAINT,
+        return render(request, "consult_start.html", "consult", picker=CC.picker(svc, DEFAULT_COMPLAINT),
                       age=45, sex="F", **_intake_ctx(request))
     cons, res = state.cons, state.cons.result
     qp = request.query_params
@@ -409,7 +410,7 @@ async def consult_intake(request: Request) -> Response:
     text = " ".join(str(form.get("text") or "").split())[:intake.MAX_CHARS]
     ctx = _intake_ctx(request)
     if not ctx["intake_ready"]:     # the box is disabled without a key: a try gets the advice and the highlighted button
-        return render(request, "consult_start.html", "consult", complaints=svc.complaints, default=DEFAULT_COMPLAINT,
+        return render(request, "consult_start.html", "consult", picker=CC.picker(svc, DEFAULT_COMPLAINT),
                       age=45, sex="F", text=text, keys_attention=True, **ctx)
     if not text:
         return see_other("/consult")
@@ -426,14 +427,14 @@ async def consult_intake(request: Request) -> Response:
                                "(top of the page), or try again later",
                   "refused": "the provider refused the key. Check it, or enter another one, under Language model "
                              "(top of the page)"}.get(problem)
-        return render(request, "consult_start.html", "consult", complaints=svc.complaints, default=DEFAULT_COMPLAINT,
+        return render(request, "consult_start.html", "consult", picker=CC.picker(svc, DEFAULT_COMPLAINT),
                       age=45, sex="F", text=text, intake_error=f"{advice} ({e})" if advice else str(e),
                       keys_attention=bool(problem), **ctx)
     findings = [{"token": _token(f.evidence, f.value), "question": f.question, "answer": f.answer, "quote": f.quote,
                  "sub": bool(f.parent)} for f in res.findings]
     unstated = [w for w, v in (("age", res.age), ("sex", res.sex), ("main complaint", res.chief_complaint)) if v is None]
     return render(request, "consult_intake.html", "consult", res=res, findings=findings, unstated=unstated,
-                  complaints=svc.complaints, default=res.chief_complaint or DEFAULT_COMPLAINT,
+                  picker=CC.picker(svc, res.chief_complaint or DEFAULT_COMPLAINT),
                   age=res.age if res.age is not None else 45, sex=res.sex or "F")
 
 
@@ -700,9 +701,11 @@ def _graph_view(svc, request: Request) -> dict:
     out = {"case": case, "error": error, "data": None, "query": (qp.get("q") or "")[:100], "results": None}
     if g is None:
         return out
+    exact = None
     if out["query"].strip():
         out["results"] = GV.search(svc.kb.graph, out["query"], extra=run)
-    text = (qp.get("node") or "").strip()[:300] or patient or DEFAULT_FOCUS
+        exact = GV.only_exact(out["results"])          # a name the box suggested: centre on it at once
+    text = (qp.get("node") or "").strip()[:300] or (exact or {}).get("id") or patient or DEFAULT_FOCUS
     focus = GV.resolve(text)
     if focus is None or not GV.exists(g, focus):
         out["error"] = f"Nothing in the graph is called {text}. Search for it by name, or give its IRI."
@@ -719,9 +722,21 @@ async def graph_page(request: Request) -> Response:
     _token, state = await run_in_threadpool(_session, request)
     data = view["data"]
     focus = next((n for n in data["nodes"] if n.get("focus")), None) if data else None
+    qp = request.query_params
+    exploring = any(qp.get(k) for k in ("node", "case", "q"))      # the starting points stay folded once one is taken
     return render(request, "graph.html", "graph", **view, focus=focus, table=GV.table(data) if data else None,
                   kinds=GV.KIND_LABELS, has_consultation=state is not None, graphdb_url=graphdb.settings()[0],
-                  graphdb_repo=graphdb.settings()[1])
+                  graphdb_repo=graphdb.settings()[1], start_open=not exploring,
+                  start=GV.start_points(svc.kb, CC.picker(svc, None)["common"]), names=_graph_names(svc))
+
+
+_GRAPH_NAMES: list = []
+
+
+def _graph_names(svc) -> list[str]:
+    if not _GRAPH_NAMES:
+        _GRAPH_NAMES.extend(GV.names(svc.kb.graph, svc.kb))
+    return _GRAPH_NAMES
 
 
 async def graph_data(request: Request) -> Response:
