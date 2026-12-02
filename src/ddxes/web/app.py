@@ -609,7 +609,9 @@ NO_CONSULTATION = ("There is no consultation in this browser. Start one on the C
 async def sparql(request: Request) -> Response:
     """The SPARQL page. Besides the knowledge graph it can query the demo patients, the run of one demo patient and
     the visitor's own consultation, which lives only in the browser's cookie and is rebuilt from it here. A query
-    handed over by a result page (the SPARQL tab) runs at once, over the same graph as on that tab."""
+    handed over by a result page (the SPARQL tab) runs at once, over the same graph as on that tab. With
+    ?diagnosis=<demo patient> or ?diagnosis=mine it runs the query that derives that case's differential diagnosis
+    in SPARQL (sparqldx), which is too long for a link, and sets its rows beside the engine's."""
     svc = await run_in_threadpool(V.Services.get)
     examples = V.examples()
     by_key = {e["key"]: e for e in examples}
@@ -632,6 +634,21 @@ async def sparql(request: Request) -> Response:
         patient = (form.get("patient") or "").strip()
         example = form.get("example") if form.get("example") in by_key else None
         result = await run(query, with_cases, patient)
+    elif request.query_params.get("diagnosis"):        # the diagnosis query of a demo patient or of this consultation
+        which = request.query_params["diagnosis"].strip()[:20]
+        example, with_cases, patient = None, False, ""
+        if which == "mine":
+            res, with_mine = mine, True
+        else:
+            res = await run_in_threadpool(svc.case_result, which) if which in svc.patient else None
+            patient = which if res is not None else ""
+        if res is None:
+            query = ""
+            result = {"error": NO_CONSULTATION if which == "mine" else
+                      f"There is no demo patient {which}. Patient identifiers look like T002456."}
+        else:
+            query = V.diagnosis_text(svc, res)["query"]
+            result = await run_in_threadpool(V.derive_view, svc, res)
     elif request.query_params.get("query"):            # a query handed over by a result page (SPARQL tab)
         qp = request.query_params
         query, example, with_cases = qp["query"][:20000], None, False

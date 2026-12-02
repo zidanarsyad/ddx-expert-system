@@ -44,6 +44,26 @@
     {% else %}{{ result.count|thousands }} {{ "triple" if result.kind == "graph" else "row" }}{{ "s" if result.count != 1 }}{% endif %}</h2>
   <p class="note">Over {{ result.triples|thousands }} triples{% if result.notes %}, including {{ result.notes|join(" and ") }}{% endif %},
     in {{ "%.0f"|format(result.ms) }} ms.</p>
+  {% if result.diagnosis %}{% set dx = result.diagnosis %}
+  {# the diagnosis mode (?diagnosis=): the query above derives the differential of one case; the engine's beside it #}
+  <p class="callout callout--{{ 'ok' if dx.same else 'warn' }}" role="status">
+    {% if dx.same %}The engine's differential diagnosis of <code>{{ dx.case }}</code>, derived in SPARQL{% else %}Not the
+    engine's differential diagnosis of <code>{{ dx.case }}</code>{% endif %}: the query above reads only the case's
+    answers and the knowledge graph (the rules level by level, {{ dx.levels }} levels, then the set covering and the
+    likelihood ratios). Largest difference from the engine: {{ "%.1e"|format(dx.dp) }} in a probability,
+    {{ "%.1e"|format(dx.dc) }} in a certainty factor.
+    {% if dx.cached %}The rows are kept from an earlier run of this case.{% else %}rdflib ran it in
+    {{ "%.1f"|format(dx.run_ms / 1000) }} s{% if dx.parse_ms >= 100 %}, after {{ "%.1f"|format(dx.parse_ms / 1000) }} s to
+    parse it{% endif %}; GraphDB takes about a second.{% endif %}</p>
+  <h3 class="sub-title">The engine's differential</h3>
+  <div class="table-wrap">
+  <table class="table table--compact">
+    <thead><tr><th scope="col">pathology</th><th scope="col">probability</th><th scope="col">certainty</th></tr></thead>
+    <tbody>{% for name, p, cf in dx.engine %}<tr><td>{{ name }}</td><td>{{ p }}</td><td>{{ cf }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  <h3 class="sub-title">The query's rows</h3>
+  {% endif %}
   {% if result.kind == "select" %}
   <div class="table-wrap">
   <table class="table table--compact">

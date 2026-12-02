@@ -15,7 +15,7 @@ from collections import OrderedDict
 
 from markupsafe import Markup
 
-from .. import graphdb
+from .. import graphdb, sparqldx
 from .. import rulebase as rb
 from ..case import Case
 from ..engine import InferenceEngine
@@ -24,6 +24,8 @@ from ..kb import KnowledgeBase
 from ..paths import DDX, KG, PROCESSED, QUERIES, RESULTS
 from ..provenance import result_to_graph
 from . import svg
+
+sparqldx.register_math()      # GraphDB's ofn:log and ofn:exp, which the diagnosis query uses, for rdflib as well
 
 TRIAGE_ADVICE = {
     "Emergency": "Call emergency services or go to the emergency department now.",
@@ -383,7 +385,53 @@ def result_queries(svc: Services, result) -> dict:
                     "ms": (time.perf_counter() - t) * 1000, **entry})
     return {"queries": out, "case": case, "provenance_triples": len(prov), "triples": len(g),
             "graph": graphdb.graph_iri(result.case.id), "workbench_update": update,   # not "update": dict.update
-            "ms": (time.perf_counter() - t0) * 1000}
+            "diagnosis": diagnosis_text(svc, result), "ms": (time.perf_counter() - t0) * 1000}
+
+
+def diagnosis_text(svc: Services, result) -> dict:
+    """The SPARQL query that derives this result's differential diagnosis from the case's answers and the knowledge
+    graph alone (sparqldx), with the engine's differential that it gives. The query is shown, not run: it takes about
+    a second in GraphDB and a quarter of a minute in rdflib, so the SPARQL page runs it on request."""
+    case = f":Patient_{result.case.id.replace(' ', '_')}"
+    text = sparqldx.diagnosis_query(case, svc.kb)
+    return {"query": text, "case": case, "lines": text.count("\n") + 1, "chars": len(text),
+            "levels": sparqldx.levels(svc.kb),
+            "engine": [(svc.name(h.pathology), h.probability, h.cf) for h in result.differential()]}
+
+
+def _answers_key(case) -> str:
+    """What the diagnosis of a case depends on, as text: the key under which sparqldx.derive keeps its rows."""
+    return repr((case.id, case.age, case.sex, case.closed_world, sorted(case.yes), sorted(case.no),
+                 sorted((e, sorted(v)) for e, v in case.answers.items()), sorted(case.scales.items())))
+
+
+def derive_view(svc: Services, result) -> dict:
+    """The SPARQL page's diagnosis mode: run the diagnosis query of the result's case in rdflib, over the knowledge
+    graph and the case (the same graph as the page's 'Add the run' options), and set its rows beside the engine's."""
+    case_id = result.case.id.replace(" ", "_")
+    size = {}
+
+    def graph():
+        g = svc.kb.graph + result_to_graph(result, svc.kb)
+        size["triples"] = len(g)
+        return g
+    t0 = time.perf_counter()
+    try:
+        run = sparqldx.derive(graph, DDX[f"Patient_{case_id}"], svc.kb, key=_answers_key(result.case))
+    except Exception as e:  # noqa: BLE001 - shown on the page rather than failing it
+        return {"error": f"{type(e).__name__}: {e}"}
+    engine = [(svc.name(h.pathology), h.probability, h.cf) for h in result.differential()]
+    rows = run["rows"]
+    dp = max((abs(a[1] - b[1]) for a, b in zip(engine, rows)), default=0.0)
+    dc = max((abs(a[2] - b[2]) for a, b in zip(engine, rows)), default=0.0)
+    same = [a[0] for a in engine] == [b[0] for b in rows] and dp <= 1e-9 and dc <= 1e-9
+    return {"kind": "select", "columns": ["pathology", "probability", "certainty"],
+            "rows": [[p, repr(pr), repr(cf)] for p, pr, cf in rows], "count": len(rows),
+            "ms": (time.perf_counter() - t0) * 1000, "triples": size.get("triples", run.get("triples", 0)),
+            "notes": [f"the answers and the run of :Patient_{case_id}"],
+            "diagnosis": {"case": f":Patient_{case_id}", "engine": engine, "same": same, "dp": dp, "dc": dc,
+                          "parse_ms": run["parse_ms"], "run_ms": run["ms"], "cached": run["cached"],
+                          "levels": sparqldx.levels(svc.kb)}}
 
 
 def _fmt_cell(x, prefix: str) -> str:
@@ -521,22 +569,28 @@ def run_sparql(svc: Services, query: str, with_cases: bool, patient: str, consul
     if consultation is not None:
         g = g + result_to_graph(consultation, svc.kb)
         notes.append(f"your consultation :Patient_{consultation.case.id.replace(' ', '_')}")
-    try:
+
+    def ask():      # parsed and run on a thread with a deep stack: a query may nest as deep as the diagnosis query
         res = g.query(query)
+        if res.type == "ASK":
+            return res.type, None, bool(res.askAnswer)
+        return res.type, [str(v) for v in res.vars or []], [tuple(r) for r in res]
+    try:
+        kind, columns, answer = sparqldx.in_big_stack(ask)
     except Exception as e:  # noqa: BLE001 - the parser's message is the most useful thing to show
         return {"error": f"{type(e).__name__}: {e}"}
     ms = (time.perf_counter() - t0) * 1000
     base = {"ms": ms, "triples": len(g), "notes": notes}
-    if res.type == "ASK":
-        return {**base, "kind": "ask", "answer": bool(res.askAnswer)}
-    if res.type in ("CONSTRUCT", "DESCRIBE"):
+    if kind == "ASK":
+        return {**base, "kind": "ask", "answer": answer}
+    if kind in ("CONSTRUCT", "DESCRIBE"):
         out = Graph()
-        for t in res:
+        for t in answer:
             out.add(t)
         return {**base, "kind": "graph", "turtle": out.serialize(format="turtle"), "count": len(out)}
     prefix = str(DDX)
-    rows = [[("" if x is None else str(x).replace(prefix, ":")) for x in row] for row in res]
-    return {**base, "kind": "select", "columns": [str(v) for v in res.vars], "rows": rows, "count": len(rows)}
+    rows = [[("" if x is None else str(x).replace(prefix, ":")) for x in row] for row in answer]
+    return {**base, "kind": "select", "columns": columns, "rows": rows, "count": len(rows)}
 
 
 # ------------------------------------------------------------------------------------------------ evaluation

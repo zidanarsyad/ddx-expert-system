@@ -282,6 +282,29 @@ cell by cell: the same rows in both stores, with and without inferred data.
 GraphDB runs on your own computer and is never needed by the web interface, also not when it is deployed: the
 deployed interface reads the Turtle files with rdflib, and a hosted site cannot reach `localhost` anyway.
 
+**The diagnosis in SPARQL** (`src/ddxes/sparqldx.py`). The tab's other queries read the engine's conclusions back;
+*The diagnosis, derived in SPARQL* derives them. One SELECT query reads only the case's answers and the knowledge
+graph and returns the engine's differential: the same pathologies in the same order, with the same probabilities and
+certainty factors. It follows the engine step by step:
+
+1. every question gets a status in three-valued logic, present, absent or unknown: yes (`:hasEvidence`), no
+   (`:deniesEvidence`), an answer other than the default value (`:hasAnswer`); a question not asked is absent in a
+   complete record and unknown in a consultation, which says `:closedWorld false`, unless its parent question is absent;
+2. the conditions of the rules are evaluated level by level, one subquery per level (7), since SPARQL has no recursion,
+   with Kleene's logic for AllOf, AnyOf, AtLeast, Not, concepts and scores;
+3. the candidates are the pathologies of the parsimonious set covering;
+4. each candidate adds the log likelihood ratios of its rules whose premise holds and of the evidence counts (the
+   Laplace-smoothed `:EvidenceStrength` counts), and the log odds are normalised into probabilities.
+
+Logarithms come from GraphDB's math functions `ofn:log` and `ofn:exp`, which the web interface registers in rdflib
+as well. Copy the query from the tab into the Workbench (repository `ddx-es`): it runs in about a second. A demo
+patient's answers are in the graph `cases` already; a consultation needs the update above first. *Run it on the
+SPARQL page* (`/sparql?diagnosis=T002456`, or `?diagnosis=mine` for your consultation) runs it on the server with
+rdflib, in about 16 s plus 3 to 4 s to parse it once per server process, and sets its rows beside the engine's.
+Checked in GraphDB on 49 demo patients, one per pathology (probabilities within 3e-15, certainty factors within
+1e-16, 1.1 s in the median), and on 52 stages of 16 simulated consultations (open world); `tests/test_sparqldx.py`
+runs it in rdflib.
+
 *Talk to Your Graph*, GraphDB's chat agent (Lab → Talk to Your Graph), answers questions about the graph by writing
 SPARQL itself. It needs a language model configured in GraphDB's `conf/graphdb.properties` (for GraphDB Desktop on
 Windows, in `%APPDATA%\GraphDB\conf`), and GraphDB must be restarted after a change. A free Gemini key works in
@@ -331,7 +354,7 @@ pip install pytest
 pytest
 ```
 
-140 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
+145 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
 the YAML ⇄ RDF round trip, the OWL 2 RL entailments the engine relies on, the engine on hand-made and DDXPlus
 cases, explanations, provenance, the consultation (including its independence of the hash seed), the web interface
 (including a consultation continued by a fresh process from its cookie, the language-model key sidebar, the disabled

@@ -41,6 +41,12 @@ def result_to_graph(result, kb, include_case: bool = True) -> Graph:
             g.add((pat, DDX.sex, DDX.Female if case.sex == "F" else DDX.Male))
         for e in sorted(case.yes):
             g.add((pat, DDX.hasEvidence, DDX[e]))
+        # A consultation is open-world: a question not asked is unknown, not absent. It says so, and lists the yes/no
+        # questions answered "no", so that the SPARQL diagnosis (sparqldx.py) can tell absent from unknown.
+        for e in sorted(case.no):
+            g.add((pat, DDX.deniesEvidence, DDX[e]))
+        if not case.closed_world:
+            g.add((pat, DDX.closedWorld, Literal(False)))
         for e, vs in case.answers.items():
             for v in vs:
                 a = DDX[f"Answer_{cid}_{e}_{v}"]

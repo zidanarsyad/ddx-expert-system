@@ -214,6 +214,36 @@
     {% if graphdb.error %}<p class="callout callout--warn" role="alert">{{ graphdb.error }}</p>{% endif %}
   </div>
   {% endif %}
+  {% set dx = sq.diagnosis %}
+  <h3 class="sub-title">The diagnosis, derived in SPARQL</h3>
+  <p class="note">SPARQL alone gives the same differential as the engine. One SELECT query reads only this case's answers
+    and the knowledge graph: it sets every question present, absent or unknown, evaluates the rules level by level
+    ({{ dx.levels }} levels, since SPARQL has no recursion), keeps the pathologies of the set covering and adds the log
+    likelihood ratios of the rules and the evidence counts. Its rows are these, to the last digits:</p>
+  <div class="table-wrap">
+  <table class="table table--compact">
+    <thead><tr><th scope="col">pathology</th><th scope="col">probability</th><th scope="col">certainty</th></tr></thead>
+    <tbody>{% for name, p, cf in dx.engine %}<tr><td>{{ name }}</td><td>{{ "%.6f"|format(p) }}</td><td>{{ "%.6f"|format(cf) }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  <div class="gdb">
+    <details class="gdb__update">
+      <summary>The query: {{ dx.lines|thousands }} lines for <code>{{ dx.case }}</code></summary>
+      <div class="gdb__row">
+        <button class="btn btn--quiet" type="button" data-copy="dx-query" hidden>{{ icon("copy", "btn__icon") }}Copy the query</button>
+        <span class="note gdb__status" data-copy-status="dx-query" role="status"></span>
+      </div>
+      <textarea class="code gdb__text" id="dx-query" rows="12" readonly spellcheck="false"
+        aria-label="SPARQL query that derives this differential diagnosis">{{ dx.query }}</textarea>
+    </details>
+    <p class="note">In GraphDB, paste it into the SPARQL editor of the Workbench with the repository
+      <code>{{ graphdb.repo if graphdb else "ddx-es" }}</code> selected and run it: it takes about a second.
+      {% if graph_case == "mine" %}A consultation's answers are only in this browser, so put them into GraphDB first:
+      copy the update above and run it once.{% else %}This demo patient's answers are in GraphDB already, in the graph
+      <code>cases</code> that <code>scripts/load_graphdb.py</code> loads.{% endif %}
+      It is too long for a link; the SPARQL page runs it here, in rdflib, in 15 to 40 seconds.</p>
+    {% if graph_case %}<p class="gdb__row"><a class="btn btn--quiet" href="/sparql?diagnosis={{ graph_case }}">{{ icon("link", "btn__icon") }}Run it on the SPARQL page</a></p>{% endif %}
+  </div>
   {% for q in sq.queries %}
   <h3 class="sub-title">{{ q.title }}</h3>
   <p class="note">{{ q.question }}</p>

@@ -80,6 +80,10 @@
 :hasEvidence     a owl:ObjectProperty ; rdfs:domain :Patient ; rdfs:range :Evidence ; rdfs:label "answered yes to"@en .
 :initialEvidence a owl:ObjectProperty ; rdfs:subPropertyOf :hasEvidence ; rdfs:label "chief complaint"@en .
 :hasAnswer       a owl:ObjectProperty ; rdfs:domain :Patient ; rdfs:range :Answer ; rdfs:label "gave answer"@en .
+# a consultation is open-world: a question not asked is unknown; the "no" answers and the flag say what is absent
+:deniesEvidence  a owl:ObjectProperty ; rdfs:domain :Patient ; rdfs:range :Evidence ; rdfs:label "answered no to"@en .
+:closedWorld     a owl:DatatypeProperty ; rdfs:domain :Patient ; rdfs:range xsd:boolean ;
+                 rdfs:label "complete record (a question not asked counts as absent)"@en .
 :Answer          a owl:Class ; rdfs:label "Answer to a categorical or multi-choice question"@en .
 :ofEvidence      a owl:ObjectProperty ; rdfs:domain :Answer ; rdfs:range :Evidence ; rdfs:label "answers question"@en .
 :answerValue     a owl:ObjectProperty ; rdfs:domain :Answer ; rdfs:range :AnswerValue ; rdfs:label "answer value"@en .
