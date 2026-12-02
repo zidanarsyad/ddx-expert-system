@@ -3,8 +3,9 @@
 Run with `ddxes serve` or `python -m ddxes.web` and open http://127.0.0.1:8000.
 
 Pages: Consultation (goal-driven questioning with WHY), Case analysis (DDXPlus test patients), Knowledge base,
-SPARQL and Evaluation. Every page is rendered on the server and works without JavaScript; `static/js/app.js`
-only swaps page regions in place and adds keyboard shortcuts.
+Graph (the knowledge graph drawn as nodes and links), SPARQL and Evaluation. Every page is rendered on the server and
+works without JavaScript; `static/js/app.js` only swaps page regions in place and adds keyboard shortcuts, and
+`static/js/graph.js` draws the Graph page, whose links are also listed as tables.
 """
 from __future__ import annotations
 
@@ -22,13 +23,14 @@ import zlib
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import RedirectResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.templating import Jinja2Templates
 
 from .. import graphdb
 from ..consult import Consultation
+from . import graphview as GV
 from . import views as V
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -55,9 +57,9 @@ def _pct(v, digits=1):
 templates.env.filters.update(signed=_signed, num=_num, pct=_pct, thousands=lambda n: f"{n:,}", ordinal=V.ordinal,
                              phrase=V.phrase, complaint=V.complaint)
 def _asset_version() -> str:
-    """A short hash of the stylesheet and the script, so that browsers fetch them again after an update."""
+    """A short hash of the stylesheet and the scripts, so that browsers fetch them again after an update."""
     h = hashlib.sha1()
-    for f in ("css/app.css", "js/app.js"):
+    for f in ("css/app.css", "js/app.js", "js/graph.js"):
         h.update((HERE / "static" / f).read_bytes())
     return h.hexdigest()[:10]
 
@@ -376,7 +378,7 @@ async def consult(request: Request) -> Response:
         "explain": V.explanation(svc, res, qp.get("tab", "how"), qp.get("d")) if show else None,
         "show": show, "base": "/consult?explain=1&", "ttl": "/consult/provenance.ttl",
         "path": "/consult", "keep": {"explain": "1"}, "graphdb": _graphdb_ctx(request, "consultation"),
-        "sparql_params": "consultation=1",
+        "sparql_params": "consultation=1", "graph_case": "mine",
     }
     return render(request, "consult.html", "consult", **ctx)
 
@@ -550,7 +552,8 @@ async def cases(request: Request) -> Response:
         "result": V.result_view(svc, result),
         "explain": V.explanation(svc, result, qp.get("tab", "how"), qp.get("d")),
         "base": f"/cases?patient={pid}&", "ttl": f"/cases/{pid}/provenance.ttl",
-        "path": "/cases", "keep": {"patient": pid}, "sparql_params": f"patient={pid}", "graphdb": _graphdb_ctx(request, pid),
+        "path": "/cases", "keep": {"patient": pid}, "sparql_params": f"patient={pid}", "graph_case": pid,
+        "graphdb": _graphdb_ctx(request, pid),
     }
     return render(request, "cases.html", "cases", **ctx)
 
@@ -647,6 +650,72 @@ async def sparql(request: Request) -> Response:
                   with_cases=with_cases, patient=patient, result=result, mine=mine_iri, with_mine=with_mine)
 
 
+# ------------------------------------------------------------------------------------------------ graph
+DEFAULT_FOCUS = ":PulmonaryEmbolism"
+
+
+def _graph_source(svc, request: Request, case: str):
+    """The graph to draw: the knowledge graph, plus on request the run of one case as PROV-O, with its patient and
+    answers (a demo patient, or 'mine' for the consultation in this browser's cookie). Returns (graph, run graph,
+    the case's IRI, error)."""
+    from ..provenance import result_to_graph
+    if not case:
+        return svc.kb.graph, None, None, None
+    if case == "mine":
+        _token, state = _session(request)
+        if state is None:
+            return None, None, None, NO_CONSULTATION
+        res = state.cons.result
+    elif case in svc.patient:
+        res = svc.case_result(case)
+    else:
+        return None, None, None, f"There is no demo patient {case}. Patient identifiers look like T002456."
+    run = result_to_graph(res, svc.kb, include_case=True)
+    return GV.Union(svc.kb.graph, run), run, f":Patient_{res.case.id.replace(' ', '_')}", None
+
+
+def _graph_view(svc, request: Request) -> dict:
+    """Everything the Graph page and its data route need: the neighbourhood of the focus, or the reason there is none,
+    and the search results when a query was given."""
+    qp = request.query_params
+    case = (qp.get("case") or "").strip()[:20]
+    g, run, patient, error = _graph_source(svc, request, case)
+    out = {"case": case, "error": error, "data": None, "query": (qp.get("q") or "")[:100], "results": None}
+    if g is None:
+        return out
+    if out["query"].strip():
+        out["results"] = GV.search(svc.kb.graph, out["query"], extra=run)
+    text = (qp.get("node") or "").strip()[:300] or patient or DEFAULT_FOCUS
+    focus = GV.resolve(text)
+    if focus is None or not GV.exists(g, focus):
+        out["error"] = f"Nothing in the graph is called {text}. Search for it by name, or give its IRI."
+        return out
+    out["data"] = GV.neighbourhood(g, focus)
+    return out
+
+
+async def graph_page(request: Request) -> Response:
+    """The knowledge graph drawn as nodes and links around one resource (static/js/graph.js), with the same links
+    listed as tables, which is also the page without JavaScript."""
+    svc = await run_in_threadpool(V.Services.get)
+    view = await run_in_threadpool(_graph_view, svc, request)
+    _token, state = await run_in_threadpool(_session, request)
+    data = view["data"]
+    focus = next((n for n in data["nodes"] if n.get("focus")), None) if data else None
+    return render(request, "graph.html", "graph", **view, focus=focus, table=GV.table(data) if data else None,
+                  kinds=GV.KIND_LABELS, has_consultation=state is not None, graphdb_url=graphdb.settings()[0],
+                  graphdb_repo=graphdb.settings()[1])
+
+
+async def graph_data(request: Request) -> Response:
+    """The neighbourhood of one resource as JSON, for expanding a node on the Graph page."""
+    svc = await run_in_threadpool(V.Services.get)
+    view = await run_in_threadpool(_graph_view, svc, request)
+    if view["data"] is None:
+        return JSONResponse({"error": view["error"]}, status_code=404)
+    return JSONResponse(view["data"])
+
+
 # ------------------------------------------------------------------------------------------------ evaluation
 async def evaluation(request: Request) -> Response:
     svc = await run_in_threadpool(V.Services.get)
@@ -684,6 +753,8 @@ def create_app() -> Starlette:
         Route("/cases/random", cases_random),
         Route("/cases/{pid}/provenance.ttl", case_ttl),
         Route("/kb", kb_page),
+        Route("/graph", graph_page),
+        Route("/graph/data", graph_data),
         Route("/sparql", sparql, methods=["GET", "POST"]),
         Route("/evaluation", evaluation),
         Mount("/static", StaticFiles(directory=str(HERE / "static")), name="static"),

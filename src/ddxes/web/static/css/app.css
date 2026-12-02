@@ -63,8 +63,8 @@ b, strong, .strong { font-weight: 700; }
 
 /* ------------------------------------------------------------------------------------------- frame */
 .topbar { background: var(--sheet); border-bottom: 1px solid var(--line); }
-.topbar__inner { max-width: 1240px; margin: 0 auto; padding: 0 32px; height: 60px; display: flex; align-items: stretch; gap: 28px; }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.topbar__inner { max-width: 1240px; margin: 0 auto; padding: 0 32px; height: 60px; display: flex; align-items: stretch; gap: 22px; }
+.brand { display: flex; flex: none; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .brand__mark { width: 24px; height: 24px; flex: none; }
 .brand__mark path:first-child { fill: var(--ink); }
 .brand__mark circle { fill: var(--sheet); }
@@ -512,8 +512,95 @@ mark { color: inherit; padding: 1px 4px; border-radius: 2px; -webkit-box-decorat
 .keys__note { font-size: 13px; margin-top: 22px; }
 input[type="password"] { font: 15px var(--sans); color: var(--ink); padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--sheet); }
 
+/* ------------------------------------------------------------------------------------------- graph */
+/* The kinds of node on the Graph page: the categorical palette of the dataviz reference, slots 1-7 in their fixed
+   order (validated for colour-vision deficiency: worst adjacent pair ΔE 9.1); every node also carries its name as a
+   label, and the page lists the same links as tables, so no kind is told by colour alone. "Other" is a neutral grey,
+   a blank node (part of a rule) a dashed outline. */
+:root { --k-pathology: #2a78d6; --k-evidence: #eb6834; --k-rule: #1baf7a; --k-concept: #eda100; --k-source: #e87ba4;
+  --k-statistic: #008300; --k-case: #6250d6; --k-other: #98a1b3; }
+.graph-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 18px; }
+.graph-find input[type="search"] { flex: 1 1 260px; max-width: 460px; font: 15px var(--sans); color: var(--ink);
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--sheet); }
+.graph-find__from { flex-basis: 100%; margin: 0; }
+.graph-find__from a[aria-current] { font-weight: 700; text-decoration: none; color: var(--ink); }
+.graph-results { margin: 0 0 20px; }
+.graph-results__list li { margin: 3px 0; }
+.graph { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "stage panel" "legend panel";
+  gap: 10px 18px; margin: 0 0 30px; align-items: start; }
+.graph__stage { grid-area: stage; position: relative; background: var(--sheet); border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden; }
+.graph__svg { display: block; width: 100%; height: clamp(420px, 64vh, 720px); max-width: none; touch-action: none;
+  cursor: grab; user-select: none; -webkit-user-select: none; }
+.graph__svg:active { cursor: grabbing; }
+.graph__tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.graph__tools[hidden] { display: none; }
+.graph__tools .btn { padding: 6px 11px; min-width: 36px; justify-content: center; }
+.graph__status { position: absolute; left: 10px; bottom: 8px; max-width: calc(100% - 20px); margin: 0; padding: 3px 8px;
+  border-radius: 5px; background: rgba(255, 255, 255, .9); pointer-events: none; }
+.graph__status:empty { display: none; }
+.graph__noscript { padding: 16px 18px; margin: 0; }
+.graph__panel { grid-area: panel; padding: 18px 20px; max-height: clamp(420px, 70vh, 760px); overflow: auto; }
+.graph__kind { display: flex; align-items: center; font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+.graph__name { font: 700 19px/1.3 var(--serif); margin: 0 0 6px; overflow-wrap: anywhere; }
+.graph__code, .graph__iri { margin: 0 0 8px; }
+.graph__iri code, .graph__code code { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.graph__attrs { font-size: 13.5px; margin: 10px 0; }
+.graph__attrs > div { display: block; }             /* the predicate above its value: values can be sentences */
+.graph__attrs dd { margin: 2px 0 0; font-weight: 400; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+.graph__types code { font-size: 12px; }
+.graph__actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.graph__legend { grid-area: legend; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap;
+  gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.graph__legend li { display: inline-flex; align-items: center; }
+.swatch { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px;
+  background: var(--k-other); vertical-align: -1px; }
+.swatch--pathology { background: var(--k-pathology); } .swatch--evidence { background: var(--k-evidence); }
+.swatch--rule { background: var(--k-rule); } .swatch--concept { background: var(--k-concept); }
+.swatch--source { background: var(--k-source); } .swatch--statistic { background: var(--k-statistic); }
+.swatch--case { background: var(--k-case); }
+.swatch--structure { background: var(--sheet); border: 1.5px dashed var(--ink-4); }
+/* the drawing (static/js/graph.js) */
+.glink { stroke: #b4bcc9; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.glink.is-on { stroke: var(--ink-3); stroke-width: 1.7; }
+.gnode circle { vector-effect: non-scaling-stroke; }
+.gmark { fill: #a3abb8; }
+/* --gk is the zoom (at least 0.6), set by graph.js: text is divided by it, so that it stays readable when the
+   drawing is zoomed out to fit */
+.glabel { display: none; font-family: var(--sans); font-size: calc(11px / var(--gk, 1)); fill: var(--ink-3);
+  text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--sheet);
+  stroke-width: calc(3px / var(--gk, 1)); stroke-linejoin: round; }
+.glabel.is-shown { display: inline; }
+.gnode { cursor: pointer; outline: none; }
+.gnode circle { fill: var(--k-other); stroke: var(--sheet); stroke-width: 2; }
+.gnode--pathology circle { fill: var(--k-pathology); } .gnode--evidence circle { fill: var(--k-evidence); }
+.gnode--rule circle { fill: var(--k-rule); } .gnode--concept circle { fill: var(--k-concept); }
+.gnode--source circle { fill: var(--k-source); } .gnode--statistic circle { fill: var(--k-statistic); }
+.gnode--case circle { fill: var(--k-case); }
+.gnode.is-blank circle { fill: var(--sheet); stroke: var(--ink-4); stroke-width: 1.3; stroke-dasharray: 2 2; }
+.gnode text { font-family: var(--sans); font-size: calc(12px / var(--gk, 1)); fill: var(--ink-2); pointer-events: none;
+  paint-order: stroke; stroke: var(--sheet); stroke-width: calc(3px / var(--gk, 1)); stroke-linejoin: round; }
+.gnode.is-blank text { font-size: calc(10.5px / var(--gk, 1)); font-style: italic; fill: var(--ink-3); }
+.gnode.is-focus circle { stroke: var(--ink); stroke-width: 2.5; }
+.gnode.is-focus text { font-size: calc(13px / var(--gk, 1)); font-weight: 700; fill: var(--ink); }
+.gnode.is-selected circle, .gnode:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
+/* the same links as lists */
+.graph-links { margin: 0; }
+.graph-links dt { margin: 14px 0 4px; }
+.graph-links dt:first-child { margin-top: 0; }
+.graph-links dd { margin: 0; }
+.graph-links li { margin: 3px 0; }
+.gitem { display: inline-flex; align-items: center; }
+.gitem--blank { font-style: italic; color: var(--ink-3); }
+.gtree { list-style: none; margin: 4px 0 6px 5px; padding: 0 0 0 14px; border-left: 1px dashed var(--line); font-size: 14px; }
+
 /* ------------------------------------------------------------------------------------------- small screens */
+@media (max-width: 1180px) {
+  .topbar__note { display: none; }                    /* six sections leave no room for it */
+}
 @media (max-width: 1040px) {
+  .graph { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "legend" "panel"; }
+  .graph__panel { max-height: none; }
   .consult, .case__grid, .kb-rules__grid, .sparql { grid-template-columns: minmax(0, 1fr); }
   .live, .rule-detail { position: static; }
   .topbar__note { display: none; }

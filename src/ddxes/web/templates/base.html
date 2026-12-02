@@ -19,7 +19,7 @@
       </a>
       <nav class="nav" aria-label="Sections">
         {% for key, label, href in [("consult", "Consultation", "/consult"), ("cases", "Case analysis", "/cases"),
-                                     ("kb", "Knowledge base", "/kb"), ("sparql", "SPARQL", "/sparql"),
+                                     ("kb", "Knowledge base", "/kb"), ("graph", "Graph", "/graph"), ("sparql", "SPARQL", "/sparql"),
                                      ("evaluation", "Evaluation", "/evaluation")] %}
         <a class="nav__link" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}

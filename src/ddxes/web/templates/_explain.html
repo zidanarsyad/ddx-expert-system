@@ -239,7 +239,8 @@
   <p class="prose">The consultation written back to the knowledge graph as PROV-O: the case, every rule firing as a
     <code>prov:Activity</code> that used facts and followed a <code>prov:Plan</code> (the rule, with its source), and
     every inference as a <code>prov:Entity</code>. {{ pv.triples|thousands }} triples in all.</p>
-  <p><a class="btn btn--quiet" href="{{ ttl }}" download>{{ icon("download", "btn__icon") }}Download the Turtle file</a></p>
+  <p class="gdb__row"><a class="btn btn--quiet" href="{{ ttl }}" download>{{ icon("download", "btn__icon") }}Download the Turtle file</a>
+    {% if graph_case %}<a class="btn btn--quiet" href="/graph?case={{ graph_case }}">{{ icon("link", "btn__icon") }}See this run as a graph</a>{% endif %}</p>
   <pre class="code code--block">{{ pv.preview }}{% if pv.truncated %}
 # … {{ (pv.chars - pv.preview|length)|thousands }} more characters in the download{% endif %}</pre>
 {% endif %}

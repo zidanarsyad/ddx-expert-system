@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Graph | DDX-ES{% endblock %}
+
+{# One item of the link lists: a named resource is a link that makes it the focus; a blank node (part of a rule) is
+   listed with its own links, nested, since it cannot be a focus. cq is the case part of the links. #}
+{% macro gitem(it, cq) -%}
+{%- if it.blank -%}
+<span class="gitem gitem--blank"><span class="swatch swatch--structure" aria-hidden="true"></span>{{ it.label }}</span>
+{%- if it.children %}<ul class="gtree">{% for c in it.children %}<li><code>{{ c.p }}</code> {{ gitem(c.item, cq) }}</li>{% endfor %}</ul>{% endif %}
+{%- else -%}
+<a class="gitem" href="/graph?node={{ it.id|urlencode }}{{ cq }}" title="{{ it.title }}"><span class="swatch swatch--{{ it.kind }}" aria-hidden="true"></span>{{ it.label }}</a>
+{%- if it.via %} <span class="muted">via {{ it.via|join(" → ") }}</span>{% endif %}
+{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+{% set case_q = ("&case=" ~ case) if case else "" %}
+{% set sparql_q = "&consultation=1" if case == "mine" else (("&patient=" ~ case) if case else "") %}
+{% set kind_order = ["pathology", "evidence", "rule", "concept", "source", "statistic", "case", "other", "structure"] %}
+<header class="page-head">
+  <h1 class="page-title">Explore the knowledge graph</h1>
+  <p class="lede">The ontology, the knowledge base, the rules and their sources as nodes and links, one resource at a
+    time with everything it is linked to. Click a node to read it, double-click it to unfold its own links, and follow a
+    case from the patient through the rule firings to the rules and their sources.</p>
+</header>
+
+<form class="graph-find" method="get" action="/graph" role="search">
+  <label class="sr" for="graph-q">Find a resource by name or code</label>
+  <input id="graph-q" type="search" name="q" value="{{ query }}" placeholder="pulmonary embolism, E_45, D-PE-1, Wells" autocomplete="off">
+  {% if case %}<input type="hidden" name="case" value="{{ case }}">{% endif %}
+  <button class="btn btn--quiet" type="submit">Find</button>
+  <p class="note graph-find__from">Show <a href="/graph"{% if not case %} aria-current="true"{% endif %}>the knowledge graph</a>,
+    with <a href="/graph?case=T002456"{% if case == "T002456" %} aria-current="true"{% endif %}>the run of demo patient T002456</a>
+    {%- if has_consultation %} or <a href="/graph?case=mine"{% if case == "mine" %} aria-current="true"{% endif %}>your consultation</a>{% endif %}.</p>
+</form>
+
+{% if results is not none %}
+<section class="graph-results" aria-labelledby="graph-results-title">
+  <h2 class="sub-title" id="graph-results-title">{{ results|length }} match{{ "es" if results|length != 1 }} for “{{ query }}”</h2>
+  {% if results %}
+  <ul class="plain graph-results__list">
+    {% for r in results %}<li><a class="gitem" href="/graph?node={{ r.id|urlencode }}{{ case_q }}"><span class="swatch swatch--{{ r.kind }}" aria-hidden="true"></span>{{ r.label }}</a> <span class="muted">{{ r.kind_label }} · <code>{{ r.id }}</code></span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nothing has that word in its name or code. Try a shorter one.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if error %}<p class="callout callout--warn" role="alert">{{ error }}</p>{% endif %}
+
+{% if data %}
+{% set present = data.nodes|map(attribute="kind")|unique|list %}
+<section class="graph" data-graph data-case="{{ case }}" data-graphdb="{{ graphdb_url }}" data-repo="{{ graphdb_repo }}"
+  data-kinds='{{ kinds|tojson }}' aria-label="The graph around {{ focus.title }}">
+  <div class="graph__stage">
+    <svg class="graph__svg" role="group" aria-label="{{ data.nodes|length }} nodes around {{ focus.title }}; the same links are listed below"></svg>
+    <noscript><p class="graph__noscript note">The drawing needs JavaScript. The same links are listed below.</p></noscript>
+    <div class="graph__tools" data-graph-tools hidden>
+      <button class="btn btn--quiet" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+      <button class="btn btn--quiet" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+      <button class="btn btn--quiet" type="button" data-zoom="fit">Fit</button>
+    </div>
+    <p class="graph__status note" data-graph-status role="status"></p>
+  </div>
+
+  <aside class="graph__panel sheet" data-graph-panel aria-live="polite">
+    <p class="graph__kind"><span class="swatch swatch--{{ focus.kind }}" aria-hidden="true"></span>{{ kinds[focus.kind] }}</p>
+    <h2 class="graph__name">{{ focus.title }}</h2>
+    {% if focus.label != focus.title %}<p class="graph__code"><code>{{ focus.label }}</code></p>{% endif %}
+    <p class="graph__iri"><code>{{ focus.iri }}</code></p>
+    {% if focus.attrs %}<dl class="kv graph__attrs">{% for p, v, lang in focus.attrs %}<div><dt><code>{{ p }}</code>{% if lang %} <span class="muted">@{{ lang }}</span>{% endif %}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>{% endif %}
+    {% if focus.types %}<p class="note graph__types">Types, including entailed ones: {% for t in focus.types %}<code>{{ t }}</code>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    <p class="graph__actions">
+      <a class="btn btn--quiet" href="/sparql?query={{ ('DESCRIBE <' ~ focus.iri ~ '>')|urlencode }}{{ sparql_q }}">Describe in SPARQL</a>
+      <a class="btn btn--quiet" href="{{ graphdb_url }}/graphs-visualizations?uri={{ focus.iri|urlencode }}&amp;repositoryId={{ graphdb_repo }}" target="_blank" rel="noopener">Open in GraphDB</a>
+    </p>
+  </aside>
+
+  <ul class="graph__legend" aria-label="Kinds of node">
+    {% for k in kind_order if k in present %}<li><span class="swatch swatch--{{ k }}" aria-hidden="true"></span>{{ kinds[k] }}</li>{% endfor %}
+  </ul>
+</section>
+<script type="application/json" id="graph-data">{{ data|tojson }}</script>
+<script src="/static/js/graph.js?v={{ ASSET_VERSION }}" defer></script>
+
+<section class="block graph-table" aria-labelledby="graph-table-title">
+  <h2 class="section-title" id="graph-table-title">Links of {{ focus.title }}</h2>
+  <p class="note">The same links as the drawing, by predicate. At most 12 resources are shown for each predicate and
+    direction, taken in turn from each of their types; a blank node is part of a rule and is listed with its own
+    links.</p>
+  <div class="two-col">
+    {% for title, rows in [("Out of it", table.out), ("Into it", table["in"])] %}
+    <section>
+      <h3 class="sub-title">{{ title }}</h3>
+      {% if rows %}
+      <dl class="graph-links">
+        {% for row in rows %}
+        <dt><code>{{ row.p }}</code></dt>
+        <dd><ul class="plain">{% for it in row["items"] %}<li>{{ gitem(it, case_q) }}</li>{% endfor %}
+          {% if row.more > 0 %}<li class="muted">and {{ row.more|thousands }} more</li>{% endif %}</ul></dd>
+        {% endfor %}
+      </dl>
+      {% else %}<p class="muted">None.</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -24713,6 +24713,34 @@
   "URL": "https://www.w3.org/TR/2013/REC-sparql11-query-20130321/"
  },
  {
+  "id": "fruchterman1991",
+  "type": "article-journal",
+  "author": [
+   {
+    "family": "Fruchterman",
+    "given": "Thomas M. J."
+   },
+   {
+    "family": "Reingold",
+    "given": "Edward M."
+   }
+  ],
+  "title": "Graph drawing by force-directed placement",
+  "container-title": "Software: Practice and Experience",
+  "volume": "21",
+  "issue": "11",
+  "page": "1129-1164",
+  "issued": {
+   "date-parts": [
+    [
+     1991,
+     11
+    ]
+   ]
+  },
+  "DOI": "10.1002/spe.4380211102"
+ },
+ {
   "id": "gearon2013",
   "type": "report",
   "author": [

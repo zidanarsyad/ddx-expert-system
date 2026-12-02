@@ -72,6 +72,7 @@
       <p class="rule-detail__src"><b>Source.</b> {{ d.citation }}{% if d.link %} <a href="{{ d.link }}" target="_blank" rel="noopener">{{ icon("link", "inline-icon") }}<span class="sr">Open the source</span></a>{% endif %}</p>
       {% if d.note %}<p class="muted">{{ d.note }}</p>{% endif %}
       <p class="muted">OWL classes, including entailed ones: {{ d.classes|join(", ") }}.</p>
+      <p><a href="/graph?node={{ (':Rule_' ~ d.id)|urlencode }}">See the rule in the graph</a></p>
       {% else %}
       <p class="muted">Select a rule to see its conditions and its source.</p>
       {% endif %}
@@ -97,7 +98,8 @@
     <div><dt>Prior</dt><dd>{{ p.prior|num(4) }}</dd></div>
     <div><dt>Training patients</dt><dd>{{ p.patients|thousands }}</dd></div>
   </dl>
-  <p class="prose">OWL classes, including entailed ones: {{ p.classes|join(", ") }}.</p>
+  <p class="prose">OWL classes, including entailed ones: {{ p.classes|join(", ") }}.
+    <a href="/graph?node={{ (':' ~ d)|urlencode }}">See {{ p.name }} in the graph</a>.</p>
   <div class="two-col">
     <section><h3 class="sub-title">Symptoms in the expert profile</h3><ul class="plain cols">{% for x in p.symptoms %}<li>{{ x }}</li>{% endfor %}</ul></section>
     <section><h3 class="sub-title">Antecedents and risk factors</h3><ul class="plain cols">{% for x in p.antecedents %}<li>{{ x }}</li>{% else %}<li class="muted">None</li>{% endfor %}</ul></section>

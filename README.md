@@ -100,6 +100,11 @@ connection, since its fonts are bundled. Pages:
   same tabs.
 * **Knowledge base**: rules filtered by kind and fidelity, with their text, source and validation; pathologies;
   sources.
+* **Graph**: the knowledge graph drawn as nodes and links, one resource at a time with everything it is linked to,
+  like GraphDB's visual graph but on the deployed site as well. Search by name or code, click a node to read it,
+  double-click it to unfold its own links, and follow the run of a demo patient or of your consultation from the
+  patient through the rule firings to the rules and their sources. The same links are listed as tables below the
+  drawing.
 * **SPARQL**: an editor with the 12 example queries. It can add to the graph the demo patients, the run of one demo
   patient and your own consultation, which the server rebuilds from your browser's cookie, so a query opened from a
   consultation's SPARQL tab returns the same rows there.
@@ -110,6 +115,18 @@ Figures are shown as charts where a chart reads better than a number: probabilit
 the reference differential of DDXPlus), paired bars for how often a feature occurs with a pathology and with the
 others, a bar centred on zero for the weight of each piece of evidence, precision bars in the rule list and a
 five-step meter for severity.
+
+How the Graph page works (`src/ddxes/web/graphview.py`, `static/js/graph.js`): the server reads every triple with the
+focus as subject or object; `rdf:type` gives a node its kind (its colour) instead of being drawn, and literals become
+attributes. Blank nodes have no name that survives a restart, so they are drawn as parts of their owner: a rule's
+premise and consequent are expanded inside the rule, RDF lists as their members (rule D-PE-1 is *All of* the Wells
+score and *Any of* three findings, and concludes pulmonary embolism through its consequent), and a blank node keeps
+the same identifier whether it is reached from the rule or from the pathology. Each direction and predicate draws at
+most 12 neighbours, taken in turn from each of their types, and reports the rest by count (12 of the 89 statistics
+that point to pulmonary embolism). The browser lays the nodes out with the force-directed method of Fruchterman and
+Reingold (1991): every pair repels with k²/d, every link attracts with d²/k, and the moves shrink as a temperature
+falls; starting positions come from a hash of each identifier, so the same graph is drawn the same way each time.
+Labels are placed by importance and hidden where they would overlap.
 
 A **Language model** button at the top of every page opens a sidebar where a user can enter an API key for the
 free-text intake (Groq, Google Gemini or OpenRouter, with an optional model). The key stays in that browser: it is kept
@@ -314,13 +331,14 @@ pip install pytest
 pytest
 ```
 
-138 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
+140 tests: certainty-factor algebra (including the equivalence with likelihood ratios), rule-base validation and
 the YAML ⇄ RDF round trip, the OWL 2 RL entailments the engine relies on, the engine on hand-made and DDXPlus
 cases, explanations, provenance, the consultation (including its independence of the hash seed), the web interface
 (including a consultation continued by a fresh process from its cookie, the language-model key sidebar, the disabled
 intake box and the advice after a used-up or refused key, writing a case into GraphDB, with the rows of its SPARQL
-tab under two hash seeds, the SPARQL update for the Workbench applied to an empty store, and the SPARQL page with
-your own consultation), and the free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
+tab under two hash seeds, the SPARQL update for the Workbench applied to an empty store, the SPARQL page with your
+own consultation, and the Graph page with a rule's structure, capped groups and the run of a case), and the
+free-text intake. A stand-in language model and a stubbed GraphDB keep the tests free
 of network access, keys and a running GraphDB.
 
 ## Live demo (about 5 minutes)
@@ -452,7 +470,7 @@ inference written back to the graph with PROV-O, queryable with SPARQL (`queries
 
 | Path | Content |
 |---|---|
-| `src/ddxes/` | the package: `kb.py` (KB compiled from the graph), `rulebase.py` (rule model, YAML ⇄ RDF), `case.py`, `engine.py`, `certainty.py`, `explain.py`, `provenance.py`, `consult.py`, `bayes.py`, `evaluate.py`, `cli.py`; `graphdb.py` (writing a run into GraphDB); the optional free-text intake `intake.py` with its language-model client `llm.py`; `kgstats.py` (what each Turtle file holds, for the report and the deck); `web/`: the web interface (`app.py` routes, `views.py` view models, `svg.py` proof trees and charts, Jinja2 `templates/`, `static/` CSS, JavaScript and the bundled OFL fonts) |
+| `src/ddxes/` | the package: `kb.py` (KB compiled from the graph), `rulebase.py` (rule model, YAML ⇄ RDF), `case.py`, `engine.py`, `certainty.py`, `explain.py`, `provenance.py`, `consult.py`, `bayes.py`, `evaluate.py`, `cli.py`; `graphdb.py` (writing a run into GraphDB); the optional free-text intake `intake.py` with its language-model client `llm.py`; `kgstats.py` (what each Turtle file holds, for the report and the deck); `web/`: the web interface (`app.py` routes, `views.py` view models, `svg.py` proof trees and charts, `graphview.py` the neighbourhoods of the Graph page, Jinja2 `templates/`, `static/` CSS, JavaScript and the bundled OFL fonts) |
 | `knowledge/rules.yaml` | the rule base and its sources (authoring format; 62 sources cited by rules plus the method references) |
 | `kg/` | the knowledge graph: `ontology.ttl` (hand-written), `kb.ttl`, `rules.ttl`, `stats.ttl`, `cases.ttl`, `inferred.ttl` (generated), `stats.json` |
 | `data/raw/`, `data/processed/` | DDXPlus files and the prepared data (`validation_report.md`: 9 checks) |

@@ -52,7 +52,8 @@ def test_pages_render(app):
     for path, needle in [("/consult", "Start a consultation"), ("/cases", "Case analysis"), ("/kb", "Knowledge base"),
                          ("/kb?tab=pathologies&d=Pneumonia", "Pneumonia"), ("/kb?tab=sources", "Wells"),
                          ("/kb?f=1&cat=triage&fid=faithful&fid=partial&fid=proxy&q=sepsis", "Kind of rule"),
-                         ("/sparql", "Query the knowledge graph"), ("/static/css/app.css", "--ink")]:
+                         ("/sparql", "Query the knowledge graph"), ("/graph", "Explore the knowledge graph"),
+                         ("/static/css/app.css", "--ink"), ("/static/js/graph.js", "Fruchterman")]:
         status, _, text = call(app, "GET", path)
         assert status == 200, path
         assert needle in text, path
@@ -337,6 +338,51 @@ def test_sparql_page_reads_your_consultation(app):
     form = {"query": urllib.parse.parse_qs(links[0].partition("?")[2])["query"][0], "patient": "",
             "with_consultation": "on"}
     assert f"{counts[0]} row" in call(app, "POST", "/sparql", form=form, cookies=cookies)[2]
+
+
+def test_graph_page_draws_a_resource_with_its_links(app):
+    """The Graph page and its data route: a rule's blank-node structure is drawn inside the rule, lists as their
+    members, under identifiers that are the same from above and from below; big groups are capped and counted."""
+    import json
+    page = call(app, "GET", "/graph")[2]
+    assert 'id="graph-data"' in page and "Links of Pulmonary embolism" in page and 'href="/graph"' in page
+    status, _, body = call(app, "GET", "/graph/data?node=:Rule_D-PE-1")
+    rule = json.loads(body)
+    edges = {(e["s"], e["p"], e["o"]) for e in rule["edges"]}
+    assert status == 200 and rule["focus"] == ":Rule_D-PE-1"
+    assert (":Rule_D-PE-1", ":asserts", ":Rule_D-PE-1/:asserts[0]") in edges
+    assert (":Rule_D-PE-1/:asserts[0]", ":concludesPathology", ":PulmonaryEmbolism") in edges
+    assert not any(p in ("rdf:first", "rdf:rest") for _s, p, _o in edges)      # a list is drawn as its members
+    labels = {n["id"]: n["label"] for n in rule["nodes"]}
+    assert labels[":Rule_D-PE-1"] == "D-PE-1" and labels[":Rule_D-PE-1/:asserts[0]"] == "Diagnosis consequent"
+    blank = {n["id"] for n in rule["nodes"] if n["blank"]}
+    # from below: pulmonary embolism reaches the same consequent of D-PE-1, under the same identifier
+    pe = json.loads(call(app, "GET", "/graph/data?node=:PulmonaryEmbolism")[2])
+    assert ":Rule_D-PE-1/:asserts[0]" in {n["id"] for n in pe["nodes"]} and ":Rule_D-PE-1/:asserts[0]" in blank
+    stats = next(g for g in pe["groups"] if g["dir"] == "in" and g["predicate"] == ":ofPathology")
+    assert stats["total"] == 89 and stats["shown"] == 12
+    assert sum(1 for e in pe["edges"] if e["p"] == ":ofPathology" and e["o"] == ":PulmonaryEmbolism") == 12
+    assert call(app, "GET", "/graph/data?node=:NoSuchThing")[0] == 404
+    assert "Nothing in the graph is called" in call(app, "GET", "/graph?node=:NoSuchThing")[2]
+    found = call(app, "GET", "/graph?q=embolism")[2]
+    assert "/graph?node=%3APulmonaryEmbolism" in found
+
+
+def test_graph_of_a_case(app):
+    """A demo patient's run and the visitor's own consultation can be drawn with the graph; the run's nodes are named
+    by what they say, and a capped group still shows every kind of inference."""
+    import json
+    case = json.loads(call(app, "GET", "/graph/data?case=T002456")[2])
+    assert case["focus"] == ":Patient_T002456"
+    labels = {n["label"] for n in case["nodes"]}
+    assert {"Patient T002456", "Diagnosis: Pulmonary embolism", "Triage: Emergency"} <= labels
+    assert any(lab.startswith("Excluded: ") for lab in labels) and any(lab.startswith("Concept: ") for lab in labels)
+    assert "Links of Patient T002456" in call(app, "GET", "/graph?case=T002456")[2]
+    assert "There is no consultation in this browser" in call(app, "GET", "/graph?case=mine")[2]
+    _page, cookies = _run_consultation(app)
+    mine = json.loads(call(app, "GET", "/graph/data?case=mine", cookies=cookies)[2])
+    assert re.fullmatch(r":Patient_C[0-9a-f]{8}", mine["focus"])
+    assert 'href="/graph?case=mine"' in call(app, "GET", "/graph", cookies=cookies)[2]
 
 
 def test_used_up_or_refused_key_points_to_the_sidebar(app, monkeypatch):
